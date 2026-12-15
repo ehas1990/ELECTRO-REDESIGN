@@ -499,11 +499,11 @@ export function ShopCompareModal({
                     </label>
                   </div>
 
-                  <div className="overflow-x-auto rounded-2xl border border-border">
-                    <table className="w-full min-w-[640px] border-collapse text-start">
+                  <div className="overflow-x-auto overscroll-x-contain rounded-2xl border border-border bg-background">
+                    <table className="w-full min-w-[600px] border-separate border-spacing-0 text-start">
                       <thead>
-                        <tr className="border-b border-border bg-surface/70">
-                          <th className="sticky start-0 z-10 w-44 bg-surface p-4 text-start small-text font-semibold text-secondary/75 align-top">
+                        <tr className="bg-surface">
+                          <th className="sticky start-0 z-20 w-[132px] min-w-[132px] sm:w-44 sm:min-w-[176px] bg-surface p-3.5 sm:p-4 text-start small-text font-semibold text-secondary/75 align-top border-b border-e border-border shadow-[2px_0_8px_-4px_rgba(23,23,23,0.12)]">
                             {isAr ? "المواصفة" : "Specification"}
                           </th>
                           {selectedProducts.map((product) => {
@@ -511,7 +511,7 @@ export function ShopCompareModal({
                             return (
                               <th
                                 key={product.id}
-                                className="min-w-[200px] p-4 text-start align-top border-s border-border"
+                                className="min-w-[185px] sm:min-w-[200px] bg-surface/70 p-3.5 sm:p-4 text-start align-top border-b border-e last:border-e-0 border-border"
                               >
                                 <div className="relative flex flex-col gap-2.5">
                                   <button
@@ -548,18 +548,22 @@ export function ShopCompareModal({
                           })}
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-border">
+                      <tbody className="[&_tr:not(:last-child)>td]:border-b [&_tr:not(:last-child)>td]:border-border">
                         {/* Brand */}
                         {(() => {
                           const vals = selectedProducts.map((p) => p.brand);
                           const diff = isRowDifferent(vals);
                           return (
-                            <tr className={diff ? "bg-accent/35" : "bg-background"}>
-                              <td className="sticky start-0 z-10 bg-inherit p-3.5 small-text font-semibold text-secondary">
-                                <span className="inline-flex items-center gap-2">
+                            <tr className={diff ? "bg-accent/40" : "bg-background"}>
+                              <td
+                                className={`sticky start-0 z-20 w-[132px] min-w-[132px] sm:w-44 sm:min-w-[176px] p-3.5 small-text font-semibold text-secondary border-e border-border shadow-[2px_0_8px_-4px_rgba(23,23,23,0.12)] ${
+                                  diff ? "bg-accent" : "bg-background"
+                                }`}
+                              >
+                                <span className="inline-flex flex-wrap items-center gap-1.5">
                                   {labels.brand}
                                   {diff && (
-                                    <span className="rounded bg-accent px-1.5 py-0.5 text-[10px] font-semibold text-primary">
+                                    <span className="rounded bg-background px-1.5 py-0.5 text-[10px] font-semibold text-primary border border-primary/20">
                                       {labels.diffBadge}
                                     </span>
                                   )}
@@ -568,7 +572,7 @@ export function ShopCompareModal({
                               {selectedProducts.map((p) => (
                                 <td
                                   key={p.id}
-                                  className="p-3.5 small-text text-secondary border-s border-border"
+                                  className="p-3.5 small-text text-secondary border-e last:border-e-0 border-border"
                                 >
                                   {p.brand}
                                 </td>
@@ -582,12 +586,16 @@ export function ShopCompareModal({
                           const vals = selectedProducts.map((p) => String(p.price));
                           const diff = isRowDifferent(vals);
                           return (
-                            <tr className={diff ? "bg-accent/35" : "bg-background"}>
-                              <td className="sticky start-0 z-10 bg-inherit p-3.5 small-text font-semibold text-secondary">
-                                <span className="inline-flex items-center gap-2">
+                            <tr className={diff ? "bg-accent/40" : "bg-background"}>
+                              <td
+                                className={`sticky start-0 z-20 w-[132px] min-w-[132px] sm:w-44 sm:min-w-[176px] p-3.5 small-text font-semibold text-secondary border-e border-border shadow-[2px_0_8px_-4px_rgba(23,23,23,0.12)] ${
+                                  diff ? "bg-accent" : "bg-background"
+                                }`}
+                              >
+                                <span className="inline-flex flex-wrap items-center gap-1.5">
                                   {labels.price}
                                   {diff && (
-                                    <span className="rounded bg-accent px-1.5 py-0.5 text-[10px] font-semibold text-primary">
+                                    <span className="rounded bg-background px-1.5 py-0.5 text-[10px] font-semibold text-primary border border-primary/20">
                                       {labels.diffBadge}
                                     </span>
                                   )}
@@ -596,7 +604,7 @@ export function ShopCompareModal({
                               {selectedProducts.map((p) => (
                                 <td
                                   key={p.id}
-                                  className="p-3.5 border-s border-border"
+                                  className="p-3.5 border-e last:border-e-0 border-border"
                                 >
                                   <div className="flex flex-wrap items-baseline gap-2">
                                     <span className="price text-sm text-secondary">
@@ -622,8 +630,12 @@ export function ShopCompareModal({
                           );
                           const diff = isRowDifferent(discounts.map(String));
                           return (
-                            <tr className={diff ? "bg-accent/35" : "bg-background"}>
-                              <td className="sticky start-0 z-10 bg-inherit p-3.5 small-text font-semibold text-secondary">
+                            <tr className={diff ? "bg-accent/40" : "bg-background"}>
+                              <td
+                                className={`sticky start-0 z-20 w-[132px] min-w-[132px] sm:w-44 sm:min-w-[176px] p-3.5 small-text font-semibold text-secondary border-e border-border shadow-[2px_0_8px_-4px_rgba(23,23,23,0.12)] ${
+                                  diff ? "bg-accent" : "bg-background"
+                                }`}
+                              >
                                 {labels.discount}
                               </td>
                               {selectedProducts.map((p, idx) => {
@@ -631,7 +643,7 @@ export function ShopCompareModal({
                                 return (
                                   <td
                                     key={p.id}
-                                    className="p-3.5 small-text border-s border-border"
+                                    className="p-3.5 small-text border-e last:border-e-0 border-border"
                                   >
                                     {d > 0 ? (
                                       <span className="label-text rounded-full bg-accent px-2.5 py-0.5 text-primary border border-primary/20">
@@ -656,14 +668,18 @@ export function ShopCompareModal({
                           );
                           const diff = isRowDifferent(vals);
                           return (
-                            <tr className={diff ? "bg-accent/35" : "bg-background"}>
-                              <td className="sticky start-0 z-10 bg-inherit p-3.5 small-text font-semibold text-secondary">
+                            <tr className={diff ? "bg-accent/40" : "bg-background"}>
+                              <td
+                                className={`sticky start-0 z-20 w-[132px] min-w-[132px] sm:w-44 sm:min-w-[176px] p-3.5 small-text font-semibold text-secondary border-e border-border shadow-[2px_0_8px_-4px_rgba(23,23,23,0.12)] ${
+                                  diff ? "bg-accent" : "bg-background"
+                                }`}
+                              >
                                 {labels.rating}
                               </td>
                               {selectedProducts.map((p) => (
                                 <td
                                   key={p.id}
-                                  className="p-3.5 small-text border-s border-border"
+                                  className="p-3.5 small-text border-e last:border-e-0 border-border"
                                 >
                                   <div className="flex items-center gap-1.5">
                                     <Star className="h-3.5 w-3.5 fill-primary text-primary" />
@@ -682,13 +698,13 @@ export function ShopCompareModal({
 
                         {/* SKU */}
                         <tr className="bg-background">
-                          <td className="sticky start-0 z-10 bg-inherit p-3.5 small-text font-semibold text-secondary">
+                          <td className="sticky start-0 z-20 w-[132px] min-w-[132px] sm:w-44 sm:min-w-[176px] bg-background p-3.5 small-text font-semibold text-secondary border-e border-border shadow-[2px_0_8px_-4px_rgba(23,23,23,0.12)]">
                             {labels.sku}
                           </td>
                           {selectedProducts.map((p) => (
                             <td
                               key={p.id}
-                              className="p-3.5 small-text font-mono text-secondary/80 border-s border-border"
+                              className="p-3.5 small-text font-mono text-secondary/80 border-e last:border-e-0 border-border"
                             >
                               {p.colorVariations?.[0]?.sku || p.id.toUpperCase()}
                             </td>
@@ -702,14 +718,18 @@ export function ShopCompareModal({
                           );
                           const diff = isRowDifferent(vals);
                           return (
-                            <tr className={diff ? "bg-accent/35" : "bg-background"}>
-                              <td className="sticky start-0 z-10 bg-inherit p-3.5 small-text font-semibold text-secondary">
+                            <tr className={diff ? "bg-accent/40" : "bg-background"}>
+                              <td
+                                className={`sticky start-0 z-20 w-[132px] min-w-[132px] sm:w-44 sm:min-w-[176px] p-3.5 small-text font-semibold text-secondary border-e border-border shadow-[2px_0_8px_-4px_rgba(23,23,23,0.12)] ${
+                                  diff ? "bg-accent" : "bg-background"
+                                }`}
+                              >
                                 {labels.availability}
                               </td>
                               {selectedProducts.map((p) => (
                                 <td
                                   key={p.id}
-                                  className="p-3.5 small-text border-s border-border"
+                                  className="p-3.5 small-text border-e last:border-e-0 border-border"
                                 >
                                   <span
                                     className={`font-medium ${
@@ -728,13 +748,13 @@ export function ShopCompareModal({
 
                         {/* Variations */}
                         <tr className="bg-background">
-                          <td className="sticky start-0 z-10 bg-inherit p-3.5 small-text font-semibold text-secondary">
+                          <td className="sticky start-0 z-20 w-[132px] min-w-[132px] sm:w-44 sm:min-w-[176px] bg-background p-3.5 small-text font-semibold text-secondary border-e border-border shadow-[2px_0_8px_-4px_rgba(23,23,23,0.12)]">
                             {labels.variations}
                           </td>
                           {selectedProducts.map((p) => (
                             <td
                               key={p.id}
-                              className="p-3.5 small-text border-s border-border"
+                              className="p-3.5 small-text border-e last:border-e-0 border-border"
                             >
                               {p.colorVariations && p.colorVariations.length > 0 ? (
                                 <div className="flex flex-wrap items-center gap-2">
@@ -767,14 +787,18 @@ export function ShopCompareModal({
                           );
                           const diff = isRowDifferent(vals);
                           return (
-                            <tr className={diff ? "bg-accent/35" : "bg-background"}>
-                              <td className="sticky start-0 z-10 bg-inherit p-3.5 small-text font-semibold text-secondary">
+                            <tr className={diff ? "bg-accent/40" : "bg-background"}>
+                              <td
+                                className={`sticky start-0 z-20 w-[132px] min-w-[132px] sm:w-44 sm:min-w-[176px] p-3.5 small-text font-semibold text-secondary border-e border-border shadow-[2px_0_8px_-4px_rgba(23,23,23,0.12)] ${
+                                  diff ? "bg-accent" : "bg-background"
+                                }`}
+                              >
                                 {labels.warranty}
                               </td>
                               {selectedProducts.map((p, idx) => (
                                 <td
                                   key={p.id}
-                                  className="p-3.5 small-text text-secondary/85 border-s border-border"
+                                  className="p-3.5 small-text text-secondary/85 border-e last:border-e-0 border-border"
                                 >
                                   {vals[idx]}
                                 </td>
@@ -792,13 +816,17 @@ export function ShopCompareModal({
                           return (
                             <tr
                               key={specKey}
-                              className={diff ? "bg-accent/35" : "bg-background"}
+                              className={diff ? "bg-accent/40" : "bg-background"}
                             >
-                              <td className="sticky start-0 z-10 bg-inherit p-3.5 small-text font-semibold text-secondary">
-                                <span className="inline-flex items-center gap-2">
+                              <td
+                                className={`sticky start-0 z-20 w-[132px] min-w-[132px] sm:w-44 sm:min-w-[176px] p-3.5 small-text font-semibold text-secondary border-e border-border shadow-[2px_0_8px_-4px_rgba(23,23,23,0.12)] ${
+                                  diff ? "bg-accent" : "bg-background"
+                                }`}
+                              >
+                                <span className="inline-flex flex-wrap items-center gap-1.5">
                                   {specKey}
                                   {diff && (
-                                    <span className="rounded bg-accent px-1.5 py-0.5 text-[10px] font-semibold text-primary">
+                                    <span className="rounded bg-background px-1.5 py-0.5 text-[10px] font-semibold text-primary border border-primary/20">
                                       {labels.diffBadge}
                                     </span>
                                   )}
@@ -807,7 +835,7 @@ export function ShopCompareModal({
                               {selectedProducts.map((p, idx) => (
                                 <td
                                   key={p.id}
-                                  className="p-3.5 small-text text-secondary/85 border-s border-border"
+                                  className="p-3.5 small-text text-secondary/85 border-e last:border-e-0 border-border"
                                 >
                                   {vals[idx]}
                                 </td>
