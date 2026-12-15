@@ -48,6 +48,9 @@ export interface Product {
   description: string;
   specs: Record<string, string>;
   reviews: ProductReview[];
+  model3dUrl?: string;
+  videoUrl?: string;
+  spinImages?: string[];
 }
 
 export interface CartItem {
