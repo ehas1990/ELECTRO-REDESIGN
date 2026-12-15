@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -35,10 +36,31 @@ export function Header() {
 
   const [megaOpen, setMegaOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [mobileCatsOpen, setMobileCatsOpen] = useState(true);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+  const [mounted, setMounted] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchFocused, setSearchFocused] = useState(false);
   const searchRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  // Lock background scroll & support Escape key when full-screen mobile menu is open
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMobileMenuOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [mobileMenuOpen]);
 
   const searchResults = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -75,6 +97,7 @@ export function Header() {
   };
 
   return (
+    <>
     <header className="sticky top-0 z-40 w-full bg-background/95 backdrop-blur-md border-b border-border">
       {/* Top Utility Bar */}
       <div className="bg-secondary text-background">
@@ -130,35 +153,24 @@ export function Header() {
       </div>
 
       {/* Main Header Row */}
-      <div className="container-electro flex h-16 md:h-20 items-center justify-between gap-4">
-        {/* Mobile Hamburger + Logo */}
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => setMobileMenuOpen(true)}
-            aria-label="Open navigation menu"
-            className="lg:hidden flex h-10 w-10 items-center justify-center rounded-xl border border-border text-secondary hover:border-secondary transition-colors cursor-pointer"
-          >
-            <Menu className="h-5 w-5" />
-          </button>
-
-          <Link
-            href="/"
-            className="flex items-center shrink-0"
-            aria-label="Electro Home"
-          >
-            <div className="relative flex items-center justify-center">
-              <Image
-                src="/images/electro-logo.png"
-                alt="Electro"
-                width={180}
-                height={60}
-                priority
-                className="h-12 w-auto md:h-14 object-contain"
-              />
-            </div>
-          </Link>
-        </div>
+      <div className="container-electro flex h-16 md:h-20 items-center justify-between gap-2 sm:gap-4">
+        {/* Logo (Left) */}
+        <Link
+          href="/"
+          className="flex items-center shrink-0"
+          aria-label="Electro Home"
+        >
+          <div className="relative flex items-center justify-center">
+            <Image
+              src="/images/electro-logo.png"
+              alt="Electro"
+              width={180}
+              height={60}
+              priority
+              className="h-9 w-auto sm:h-11 md:h-14 object-contain"
+            />
+          </div>
+        </Link>
 
         {/* Desktop Navigation */}
         <nav
@@ -268,8 +280,8 @@ export function Header() {
           </Link>
         </nav>
 
-        {/* Desktop Search + Actions */}
-        <div className="flex items-center gap-2 sm:gap-3">
+        {/* Desktop Search + Actions (Mobile Order: Search | User | Wishlist | Cart | Hamburger) */}
+        <div className="flex items-center gap-1 sm:gap-2.5 shrink-0">
           {/* Desktop Search */}
           <div ref={searchRef} className="relative hidden md:block w-64 xl:w-80">
             <form onSubmit={handleSearchSubmit} className="relative">
@@ -342,7 +354,7 @@ export function Header() {
             type="button"
             onClick={() => setMobileSearchOpen((s) => !s)}
             aria-label={t.searchBtn}
-            className="md:hidden flex h-10 w-10 items-center justify-center rounded-xl border border-border text-secondary hover:border-secondary transition-colors cursor-pointer"
+            className="md:hidden flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-xl border border-border text-secondary hover:border-secondary transition-colors cursor-pointer shrink-0"
           >
             <Search className="h-4 w-4" />
           </button>
@@ -351,7 +363,7 @@ export function Header() {
           <Link
             href={user ? "/account" : "/login"}
             aria-label={user ? t.myAccount : t.signIn}
-            className="flex h-10 w-10 items-center justify-center rounded-xl border border-border text-secondary hover:border-primary hover:text-primary transition-colors"
+            className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-xl border border-border text-secondary hover:border-primary hover:text-primary transition-colors shrink-0"
           >
             <User className="h-4 w-4" />
           </Link>
@@ -360,11 +372,11 @@ export function Header() {
           <Link
             href="/wishlist"
             aria-label={t.wishlist}
-            className="relative flex h-10 w-10 items-center justify-center rounded-xl border border-border text-secondary hover:border-primary hover:text-primary transition-colors"
+            className="relative flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-xl border border-border text-secondary hover:border-primary hover:text-primary transition-colors shrink-0"
           >
             <Heart className="h-4 w-4" />
             {wishlist.length > 0 && (
-              <span className="absolute -top-1.5 -end-1.5 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-secondary px-1 text-[11px] font-semibold text-background">
+              <span className="absolute -top-1.5 -end-1.5 flex h-4 min-w-[16px] sm:h-5 sm:min-w-[20px] items-center justify-center rounded-full bg-secondary px-1 text-[10px] sm:text-[11px] font-semibold text-background">
                 {wishlist.length}
               </span>
             )}
@@ -374,14 +386,25 @@ export function Header() {
           <Link
             href="/cart"
             aria-label={t.shoppingCart}
-            className="relative flex h-10 items-center gap-2 rounded-xl bg-secondary px-3.5 text-background hover:bg-primary transition-colors"
+            className="relative flex h-9 sm:h-10 items-center gap-1.5 sm:gap-2 rounded-xl bg-secondary px-2.5 sm:px-3.5 text-background hover:bg-primary transition-colors shrink-0"
           >
             <ShoppingBag className="h-4 w-4" />
             <span className="hidden sm:inline button-text">{t.cart}</span>
-            <span className="flex h-5 min-w-[20px] items-center justify-center rounded-full bg-primary px-1.5 text-[11px] font-semibold text-background">
+            <span className="flex h-4 min-w-[16px] sm:h-5 sm:min-w-[20px] items-center justify-center rounded-full bg-primary px-1 sm:px-1.5 text-[10px] sm:text-[11px] font-semibold text-background">
               {cartCount}
             </span>
           </Link>
+
+          {/* Mobile Hamburger Menu (Far Right) */}
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(true)}
+            aria-label="Open navigation menu"
+            aria-expanded={mobileMenuOpen}
+            className="lg:hidden flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-xl border border-border text-secondary hover:border-secondary transition-colors cursor-pointer shrink-0"
+          >
+            <Menu className="h-4 w-4 sm:h-5 sm:w-5" />
+          </button>
         </div>
       </div>
 
@@ -414,103 +437,123 @@ export function Header() {
         )}
       </AnimatePresence>
 
-      {/* Mobile Drawer */}
-      <AnimatePresence>
-        {mobileMenuOpen && (
-          <div className="fixed inset-0 z-50 lg:hidden flex">
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={() => setMobileMenuOpen(false)}
-              className="fixed inset-0 bg-secondary/50 backdrop-blur-xs"
-            />
-            <motion.div
-              initial={{ x: isRtl ? "100%" : "-100%" }}
-              animate={{ x: 0 }}
-              exit={{ x: isRtl ? "100%" : "-100%" }}
-              transition={{ type: "spring", damping: 28, stiffness: 280 }}
-              className="relative z-10 flex h-full w-80 max-w-[85vw] flex-col bg-background border-e border-border overflow-y-auto"
-            >
-              <div className="flex items-center justify-between p-5 border-b border-border">
-                <span className="font-display text-xl font-semibold text-secondary">
-                  {t.menuTitle}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setMobileMenuOpen(false)}
-                  aria-label="Close menu"
-                  className="flex h-9 w-9 items-center justify-center rounded-xl bg-surface text-secondary cursor-pointer"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-
-              <div className="p-5 space-y-6">
-                <div className="space-y-1">
-                  {[
-                    { label: t.home, href: "/" },
-                    { label: t.shopAllProducts, href: "/shop" },
-                    { label: t.newArrivals, href: "/shop?filter=new" },
-                    { label: t.bestSellers, href: "/shop?filter=bestseller" },
-                    { label: t.trackOrder, href: "/track-order" },
-                    { label: t.aboutUs, href: "/about" },
-                    { label: t.contactUs, href: "/contact" },
-                    { label: t.faq, href: "/faq" },
-                  ].map((link) => (
-                    <Link
-                      key={link.href}
-                      href={link.href}
-                      onClick={() => setMobileMenuOpen(false)}
-                      className="block rounded-xl px-3 py-2.5 nav-text text-secondary hover:bg-accent hover:text-primary transition-colors text-start"
-                    >
-                      {link.label}
-                    </Link>
-                  ))}
-                </div>
-
-                <div>
-                  <p className="label-text text-secondary/55 uppercase tracking-wider px-3 mb-2">
-                    {t.categories}
-                  </p>
-                  <div className="space-y-1">
-                    {CATEGORIES.map((cat) => {
-                      const locCat = getLocalizedCategory(cat);
-                      return (
-                        <Link
-                          key={cat.slug}
-                          href={`/category/${cat.slug}`}
-                          onClick={() => setMobileMenuOpen(false)}
-                          className="block rounded-xl px-3 py-2 small-text font-medium text-secondary hover:bg-surface transition-colors text-start"
-                        >
-                          {locCat.name}
-                        </Link>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <div className="pt-4 border-t border-border flex gap-2">
-                  <Link
-                    href={user ? "/account" : "/login"}
-                    onClick={() => setMobileMenuOpen(false)}
-                    className="btn-secondary flex-1 py-2.5"
-                  >
-                    {user ? t.myAccount : t.signIn}
-                  </Link>
-                  <Link
-                    href="/wishlist"
-                    onClick={() => setMobileMenuOpen(false)}
-                    className="btn-outline py-2.5 px-4"
-                  >
-                    {t.wishlist}
-                  </Link>
-                </div>
-              </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
     </header>
+
+      {/* Full-Screen Mobile Menu rendered via Portal to avoid header backdrop-filter stacking trap */}
+      {mounted &&
+        createPortal(
+          <AnimatePresence>
+            {mobileMenuOpen && (
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.2 }}
+                className="fixed inset-0 z-[9999] lg:hidden w-screen h-[100dvh] bg-background flex flex-col overflow-hidden"
+                role="dialog"
+                aria-modal="true"
+                aria-label={t.menuTitle}
+              >
+                <motion.div
+                  initial={{ x: isRtl ? "100%" : "-100%" }}
+                  animate={{ x: 0 }}
+                  exit={{ x: isRtl ? "100%" : "-100%" }}
+                  transition={{ type: "spring", damping: 30, stiffness: 300 }}
+                  className="flex h-full w-full flex-col overflow-y-auto bg-background"
+                >
+                  <div className="flex items-center justify-between px-5 py-4 border-b border-border shrink-0">
+                    <span className="font-display text-xl font-semibold text-secondary">
+                      {t.menuTitle}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setMobileMenuOpen(false)}
+                      aria-label="Close menu"
+                      className="flex h-10 w-10 items-center justify-center rounded-xl bg-surface text-secondary hover:bg-secondary hover:text-background transition-colors cursor-pointer"
+                    >
+                      <X className="h-5 w-5" />
+                    </button>
+                  </div>
+
+                  <div className="flex-1 p-5 space-y-6 overflow-y-auto">
+                    <div className="space-y-1">
+                      {[
+                        { label: t.home, href: "/" },
+                        { label: t.shopAllProducts, href: "/shop" },
+                        { label: t.newArrivals, href: "/shop?filter=new" },
+                        { label: t.bestSellers, href: "/shop?filter=bestseller" },
+                        { label: t.trackOrder, href: "/track-order" },
+                        { label: t.aboutUs, href: "/about" },
+                        { label: t.contactUs, href: "/contact" },
+                        { label: t.faq, href: "/faq" },
+                      ].map((link) => (
+                        <Link
+                          key={link.href}
+                          href={link.href}
+                          onClick={() => setMobileMenuOpen(false)}
+                          className="block rounded-xl px-3 py-3 nav-text text-secondary hover:bg-accent hover:text-primary transition-colors text-start"
+                        >
+                          {link.label}
+                        </Link>
+                      ))}
+                    </div>
+
+                    <div className="border-t border-border pt-4">
+                      <button
+                        type="button"
+                        onClick={() => setMobileCatsOpen((o) => !o)}
+                        aria-expanded={mobileCatsOpen}
+                        className="w-full flex items-center justify-between px-3 py-2 label-text text-secondary/70 uppercase tracking-wider cursor-pointer"
+                      >
+                        <span>{t.categories}</span>
+                        <ChevronDown
+                          className={`h-4 w-4 transition-transform duration-200 ${
+                            mobileCatsOpen ? "rotate-180 text-primary" : ""
+                          }`}
+                        />
+                      </button>
+                      {mobileCatsOpen && (
+                        <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                          {CATEGORIES.map((cat) => {
+                            const locCat = getLocalizedCategory(cat);
+                            return (
+                              <Link
+                                key={cat.slug}
+                                href={`/category/${cat.slug}`}
+                                onClick={() => setMobileMenuOpen(false)}
+                                className="block rounded-xl px-3 py-2.5 small-text font-medium text-secondary hover:bg-surface transition-colors text-start"
+                              >
+                                {locCat.name}
+                              </Link>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="pt-4 border-t border-border flex gap-3">
+                      <Link
+                        href={user ? "/account" : "/login"}
+                        onClick={() => setMobileMenuOpen(false)}
+                        className="btn-secondary flex-1 py-3"
+                      >
+                        {user ? t.myAccount : t.signIn}
+                      </Link>
+                      <Link
+                        href="/wishlist"
+                        onClick={() => setMobileMenuOpen(false)}
+                        className="btn-outline py-3 px-5"
+                      >
+                        {t.wishlist}
+                      </Link>
+                    </div>
+                  </div>
+                </motion.div>
+              </motion.div>
+            )}
+          </AnimatePresence>,
+          document.body
+        )}
+    </>
   );
 }
