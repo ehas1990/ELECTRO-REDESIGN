@@ -25,6 +25,7 @@ function ShopContent({
       title="Shop All Electronics"
       description="Explore our full 2026 catalog of authentic electronics, backed by official warranty and fast delivery across Oman."
       initialFilter={initialFilter}
+      enableCompare={true}
     />
   );
 }

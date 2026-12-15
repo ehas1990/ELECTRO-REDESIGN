@@ -19,6 +19,14 @@
 
 # production
 /build
+/dist
+dist/
+
+# cache and temporary files
+.cache/
+*.tmp
+*.temp
+Thumbs.db
 
 # misc
 .DS_Store

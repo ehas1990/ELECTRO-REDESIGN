@@ -1,11 +1,18 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { SlidersHorizontal, X } from "lucide-react";
 import { CATEGORIES, PRODUCTS, getCategoryBySlug } from "@/data/catalog";
-import { CategorySlug } from "@/types/store";
+import { CategorySlug, Product } from "@/types/store";
 import { ProductCard } from "@/components/product/ProductCard";
+import {
+  MAX_COMPARE_PRODUCTS,
+  ShopCompareModal,
+} from "@/components/shop/ShopCompareModal";
 import { useLanguage } from "@/context/LanguageContext";
+import { useStore } from "@/context/StoreContext";
+
+const COMPARE_STORAGE_KEY = "electro-shop-compare-ids";
 
 interface ProductCatalogViewProps {
   title?: string;
@@ -14,6 +21,7 @@ interface ProductCatalogViewProps {
   initialFilter?: "all" | "new" | "bestseller";
   initialQuery?: string;
   isSearchPage?: boolean;
+  enableCompare?: boolean;
 }
 
 export function ProductCatalogView({
@@ -21,9 +29,11 @@ export function ProductCatalogView({
   initialFilter = "all",
   initialQuery = "",
   isSearchPage = false,
+  enableCompare = false,
 }: ProductCatalogViewProps) {
-  const { t, formatLocalizedPrice, getLocalizedCategory, getLocalizedProduct } =
+  const { language, t, formatLocalizedPrice, getLocalizedCategory, getLocalizedProduct } =
     useLanguage();
+  const { showToast } = useStore();
 
   const [selectedCategory, setSelectedCategory] = useState<string>(
     lockedCategory ?? "all"
@@ -37,6 +47,82 @@ export function ProductCatalogView({
   const [sortBy, setSortBy] = useState<string>("featured");
   const [query, setQuery] = useState<string>(initialQuery);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+
+  // Shop-only Compare state (persisted in localStorage)
+  const [compareIds, setCompareIds] = useState<string[]>([]);
+  const [compareHydrated, setCompareHydrated] = useState(false);
+  const [compareModalOpen, setCompareModalOpen] = useState(false);
+
+  useEffect(() => {
+    if (!enableCompare || typeof window === "undefined") return;
+    try {
+      const raw = window.localStorage.getItem(COMPARE_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          const validIds = parsed
+            .filter((id): id is string => typeof id === "string")
+            .filter((id) => PRODUCTS.some((p) => p.id === id))
+            .slice(0, MAX_COMPARE_PRODUCTS);
+          setCompareIds(validIds);
+        }
+      }
+    } catch {
+      // Ignore storage read errors
+    } finally {
+      setCompareHydrated(true);
+    }
+  }, [enableCompare]);
+
+  useEffect(() => {
+    if (!enableCompare || !compareHydrated || typeof window === "undefined") return;
+    try {
+      window.localStorage.setItem(COMPARE_STORAGE_KEY, JSON.stringify(compareIds));
+    } catch {
+      // Ignore storage write errors
+    }
+  }, [compareIds, compareHydrated, enableCompare]);
+
+  const comparedProducts = useMemo(
+    () =>
+      compareIds
+        .map((id) => PRODUCTS.find((p) => p.id === id))
+        .filter((p): p is Product => Boolean(p)),
+    [compareIds]
+  );
+
+  const handleOpenCompare = (product: Product) => {
+    setCompareIds((prev) => {
+      if (prev.includes(product.id)) return prev;
+      if (prev.length >= MAX_COMPARE_PRODUCTS) {
+        showToast(
+          language === "ar"
+            ? "الحد الأقصى للمقارنة هو 4 منتجات."
+            : "Maximum of 4 products can be compared."
+        );
+        return prev;
+      }
+      return [...prev, product.id];
+    });
+    setCompareModalOpen(true);
+  };
+
+  const handleAddCompareProduct = (productId: string) => {
+    setCompareIds((prev) => {
+      if (prev.includes(productId) || prev.length >= MAX_COMPARE_PRODUCTS) {
+        return prev;
+      }
+      return [...prev, productId];
+    });
+  };
+
+  const handleRemoveCompareProduct = (productId: string) => {
+    setCompareIds((prev) => prev.filter((id) => id !== productId));
+  };
+
+  const handleClearCompare = () => {
+    setCompareIds([]);
+  };
 
   const lockedCatObj = lockedCategory
     ? getCategoryBySlug(lockedCategory)
@@ -349,7 +435,14 @@ export function ProductCatalogView({
           {filteredProducts.length > 0 ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5 sm:gap-6">
               {filteredProducts.map((product) => (
-                <ProductCard key={product.id} product={product} />
+                <ProductCard
+                  key={product.id}
+                  product={product}
+                  onCompare={enableCompare ? handleOpenCompare : undefined}
+                  isCompared={
+                    enableCompare ? compareIds.includes(product.id) : false
+                  }
+                />
               ))}
             </div>
           ) : (
@@ -392,6 +485,17 @@ export function ProductCatalogView({
             {FilterPanel}
           </div>
         </div>
+      )}
+
+      {enableCompare && (
+        <ShopCompareModal
+          isOpen={compareModalOpen}
+          onClose={() => setCompareModalOpen(false)}
+          selectedProducts={comparedProducts}
+          onAddProduct={handleAddCompareProduct}
+          onRemoveProduct={handleRemoveCompareProduct}
+          onClearAll={handleClearCompare}
+        />
       )}
     </div>
   );

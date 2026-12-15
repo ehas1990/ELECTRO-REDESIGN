@@ -12,7 +12,7 @@ import {
   useSpring,
   useTransform,
 } from "motion/react";
-import { Eye, Heart, Loader2, ShoppingBag, Star, Check } from "lucide-react";
+import { Eye, GitCompareArrows, Heart, Loader2, ShoppingBag, Star, Check } from "lucide-react";
 import { Product } from "@/types/store";
 import { getDiscountPercent } from "@/data/catalog";
 import { useStore } from "@/context/StoreContext";
@@ -21,9 +21,16 @@ import { useLanguage } from "@/context/LanguageContext";
 interface ProductCardProps {
   product: Product;
   showQuickView?: boolean;
+  onCompare?: (product: Product) => void;
+  isCompared?: boolean;
 }
 
-export function ProductCard({ product, showQuickView = true }: ProductCardProps) {
+export function ProductCard({
+  product,
+  showQuickView = true,
+  onCompare,
+  isCompared = false,
+}: ProductCardProps) {
   const { addToCart, toggleWishlist, isWishlisted, openQuickView, showToast } =
     useStore();
   const { language, t, formatLocalizedPrice, getLocalizedProduct } =
@@ -128,6 +135,12 @@ export function ProductCard({ product, showQuickView = true }: ProductCardProps)
     e.preventDefault();
     e.stopPropagation();
     openQuickView(product);
+  };
+
+  const handleCompare = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    onCompare?.(product);
   };
 
   return (
@@ -295,6 +308,32 @@ export function ProductCard({ product, showQuickView = true }: ProductCardProps)
               >
                 <Eye className="h-4 w-4" />
               </motion.button>
+            )}
+
+            {onCompare && (
+              <div className="relative group/compare">
+                <motion.button
+                  whileHover={prefersReduced ? undefined : { scale: 1.08 }}
+                  whileTap={prefersReduced ? undefined : { scale: 0.88 }}
+                  type="button"
+                  onClick={handleCompare}
+                  aria-label={language === "ar" ? "مقارنة" : "Compare"}
+                  aria-pressed={isCompared}
+                  className={`flex h-9 w-9 items-center justify-center rounded-full border transition-all duration-200 cursor-pointer opacity-100 md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100 ${
+                    isCompared
+                      ? "border-primary bg-primary text-background shadow-sm"
+                      : "border-border bg-background/95 text-secondary hover:border-primary hover:bg-accent hover:text-primary"
+                  }`}
+                >
+                  <GitCompareArrows className="h-4 w-4" />
+                </motion.button>
+                <span
+                  role="tooltip"
+                  className="pointer-events-none absolute top-1/2 end-full me-2 -translate-y-1/2 whitespace-nowrap rounded-lg bg-secondary px-2.5 py-1 text-[11px] font-medium text-background opacity-0 shadow-sm transition-opacity duration-150 group-hover/compare:opacity-100"
+                >
+                  {language === "ar" ? "مقارنة" : "Compare"}
+                </span>
+              </div>
             )}
           </div>
         </div>
