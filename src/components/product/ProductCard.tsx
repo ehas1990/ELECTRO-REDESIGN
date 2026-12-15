@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
+  AnimatePresence,
   motion,
   useMotionTemplate,
   useMotionValue,
@@ -11,7 +12,7 @@ import {
   useSpring,
   useTransform,
 } from "motion/react";
-import { Eye, Heart, ShoppingBag, Star, Check } from "lucide-react";
+import { Eye, Heart, Loader2, ShoppingBag, Star, Check } from "lucide-react";
 import { Product } from "@/types/store";
 import { getDiscountPercent } from "@/data/catalog";
 import { useStore } from "@/context/StoreContext";
@@ -23,13 +24,25 @@ interface ProductCardProps {
 }
 
 export function ProductCard({ product, showQuickView = true }: ProductCardProps) {
-  const { addToCart, toggleWishlist, isWishlisted, openQuickView } = useStore();
-  const { t, formatLocalizedPrice, getLocalizedProduct } = useLanguage();
+  const { addToCart, toggleWishlist, isWishlisted, openQuickView, showToast } =
+    useStore();
+  const { language, t, formatLocalizedPrice, getLocalizedProduct } =
+    useLanguage();
+  const [isAdding, setIsAdding] = useState(false);
   const [justAdded, setJustAdded] = useState(false);
+  const [heartPulse, setHeartPulse] = useState(0);
   const [canHover3D, setCanHover3D] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
   const cardRef = useRef<HTMLElement>(null);
+  const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   const prefersReduced = useReducedMotion();
+
+  useEffect(() => {
+    const timers = timersRef.current;
+    return () => {
+      timers.forEach(clearTimeout);
+    };
+  }, []);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -83,14 +96,31 @@ export function ProductCard({ product, showQuickView = true }: ProductCardProps)
   const handleAdd = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    addToCart(product.id, 1);
-    setJustAdded(true);
-    setTimeout(() => setJustAdded(false), 1200);
+    if (!product.inStock || isAdding || justAdded) return;
+
+    setIsAdding(true);
+    const t1 = setTimeout(() => {
+      addToCart(product.id, 1);
+      showToast(
+        language === "ar"
+          ? "تمت إضافة المنتج إلى السلة بنجاح!"
+          : "Product added to cart successfully!"
+      );
+      setIsAdding(false);
+      setJustAdded(true);
+
+      const t2 = setTimeout(() => {
+        setJustAdded(false);
+      }, 1500);
+      timersRef.current.push(t2);
+    }, 200);
+    timersRef.current.push(t1);
   };
 
   const handleWishlist = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
+    setHeartPulse((p) => p + 1);
     toggleWishlist(product.id);
   };
 
@@ -207,17 +237,52 @@ export function ProductCard({ product, showQuickView = true }: ProductCardProps)
           {/* Top End Actions */}
           <div className="absolute top-3 end-3 z-20 flex flex-col gap-2">
             <motion.button
-              whileTap={{ scale: 0.88 }}
+              whileHover={prefersReduced ? undefined : { scale: 1.08 }}
+              whileTap={prefersReduced ? undefined : { scale: 0.88 }}
               type="button"
               onClick={handleWishlist}
               aria-label={t.wishlist}
-              className={`flex h-9 w-9 items-center justify-center rounded-full border transition-colors cursor-pointer ${
+              className={`relative flex h-9 w-9 items-center justify-center rounded-full border transition-colors duration-200 cursor-pointer ${
                 wishlisted
-                  ? "bg-primary border-primary text-background"
-                  : "bg-background/95 border-border text-secondary hover:border-primary hover:text-primary"
+                  ? "bg-background/95 border-red-500/40 text-red-500"
+                  : "bg-background/95 border-border text-secondary hover:border-red-500/50 hover:text-red-500"
               }`}
             >
-              <Heart className={`h-4 w-4 ${wishlisted ? "fill-current" : ""}`} />
+              <AnimatePresence>
+                {heartPulse > 0 && wishlisted && !prefersReduced && (
+                  <motion.span
+                    key={`pulse-${heartPulse}`}
+                    initial={{ scale: 0.7, opacity: 0.75 }}
+                    animate={{ scale: 1.7, opacity: 0 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: 0.45, ease: "easeOut" }}
+                    className="pointer-events-none absolute inset-0 rounded-full border border-red-500"
+                  />
+                )}
+              </AnimatePresence>
+              <motion.span
+                key={`heart-${heartPulse}-${wishlisted}`}
+                initial={
+                  prefersReduced || heartPulse === 0
+                    ? false
+                    : { scale: 0.7 }
+                }
+                animate={
+                  prefersReduced
+                    ? undefined
+                    : heartPulse > 0
+                      ? { scale: [1, 1.35, 0.92, 1] }
+                      : { scale: 1 }
+                }
+                transition={{ duration: 0.35, ease: "easeOut" }}
+                className="flex items-center justify-center"
+              >
+                <Heart
+                  className={`h-4 w-4 transition-colors duration-200 ${
+                    wishlisted ? "fill-red-500 text-red-500" : ""
+                  }`}
+                />
+              </motion.span>
             </motion.button>
 
             {showQuickView && (
@@ -285,21 +350,37 @@ export function ProductCard({ product, showQuickView = true }: ProductCardProps)
             </div>
 
             <motion.button
-              whileTap={prefersReduced ? undefined : { scale: 0.97 }}
+              whileHover={
+                prefersReduced || !product.inStock ? undefined : { scale: 1.015 }
+              }
+              whileTap={
+                prefersReduced || !product.inStock ? undefined : { scale: 0.97 }
+              }
               type="button"
               onClick={handleAdd}
-              disabled={!product.inStock}
-              className={`w-full rounded-xl py-2.5 px-4 button-text flex items-center justify-center gap-2 transition-colors cursor-pointer ${
+              disabled={!product.inStock || isAdding}
+              aria-busy={isAdding}
+              className={`w-full rounded-xl py-2.5 px-4 button-text flex items-center justify-center gap-2 transition-colors duration-200 cursor-pointer ${
                 justAdded
                   ? "bg-secondary text-background"
-                  : "bg-primary text-background hover:bg-primary/90 disabled:opacity-50"
+                  : "bg-primary text-background hover:bg-primary/90 disabled:opacity-60"
               }`}
             >
-              {justAdded ? (
+              {isAdding ? (
                 <>
-                  <Check className="h-4 w-4" />
-                  <span>{t.added}</span>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <span>{product.inStock ? t.addToCart : t.unavailable}</span>
                 </>
+              ) : justAdded ? (
+                <motion.span
+                  initial={prefersReduced ? false : { scale: 0.85, opacity: 0.7 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  transition={{ type: "spring", stiffness: 360, damping: 20 }}
+                  className="inline-flex items-center gap-2"
+                >
+                  <Check className="h-4 w-4" />
+                  <span>{t.addedToCart}</span>
+                </motion.span>
               ) : (
                 <>
                   <ShoppingBag className="h-4 w-4" />

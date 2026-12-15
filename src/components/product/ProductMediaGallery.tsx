@@ -21,6 +21,7 @@ import { Product } from "@/types/store";
 import { useLanguage } from "@/context/LanguageContext";
 import { Product3DModelViewer } from "@/components/product/Product3DModelViewer";
 import { resolveProduct3DModel } from "@/lib/product3d";
+import { resolveProductVideos } from "@/lib/productVideo";
 
 type MediaMode = "photo" | "video" | "3d" | "360";
 
@@ -58,21 +59,14 @@ export function ProductMediaGallery({
     [product.gallery, product.image]
   );
 
-  // Product-specific videos (supports multiple videos[] or single videoUrl)
-  const productVideos = useMemo<ProductVideoItem[]>(() => {
-    const list: ProductVideoItem[] = [];
-    if (product.videos && product.videos.length > 0) {
-      for (const v of product.videos) {
-        if (v.url?.trim()) list.push(v);
-      }
-    }
-    if (product.videoUrl?.trim() && !list.some((v) => v.url === product.videoUrl)) {
-      list.push({ url: product.videoUrl.trim(), poster: product.image });
-    }
-    return list;
-  }, [product.videos, product.videoUrl, product.image]);
+  // Product-specific videos (or category-matched local demo MP4 fallback)
+  const productVideos = useMemo<ProductVideoItem[]>(
+    () => resolveProductVideos(product),
+    [product]
+  );
 
   const hasVideos = productVideos.length > 0;
+  const [videoPlaying, setVideoPlaying] = useState(false);
 
   // Product-specific multi-angle 360° sequence
   const spinFrames = useMemo(
@@ -88,6 +82,25 @@ export function ProductMediaGallery({
   const [activeVideoIdx, setActiveVideoIdx] = useState(0);
   const [photoZoomed, setPhotoZoomed] = useState(false);
   const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [uploadedModelUrl, setUploadedModelUrl] = useState<string | undefined>(
+    undefined
+  );
+
+  // Fetch dynamic product-specific 3D model mapping from /api/models
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/models")
+      .then((r) => r.json())
+      .then((data: { models?: Record<string, string> }) => {
+        if (!cancelled && data.models) {
+          setUploadedModelUrl(data.models[product.slug]);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [product.slug]);
 
   // 360° Spin state
   const [spinIndex, setSpinIndex] = useState(0);
@@ -113,12 +126,14 @@ export function ProductMediaGallery({
     if (mode !== "video" && videoRef.current) {
       videoRef.current.pause();
       videoRef.current.currentTime = 0;
+      setVideoPlaying(false);
     }
   }, [mode]);
 
   const handleModeSwitch = (nextMode: MediaMode) => {
     if (nextMode === "video" && !hasVideos) return;
     if (nextMode !== "photo") setPhotoZoomed(false);
+    if (nextMode !== "video") setVideoPlaying(false);
     setMode(nextMode);
   };
 
@@ -127,6 +142,7 @@ export function ProductMediaGallery({
       videoRef.current.pause();
       videoRef.current.currentTime = 0;
     }
+    setVideoPlaying(false);
     setActiveVideoIdx(idx);
   };
 
@@ -258,8 +274,23 @@ export function ProductMediaGallery({
                 controls
                 playsInline
                 preload="metadata"
+                onPlay={() => setVideoPlaying(true)}
+                onPause={() => setVideoPlaying(false)}
+                onEnded={() => setVideoPlaying(false)}
                 className="h-full w-full object-contain bg-secondary"
               />
+              {!videoPlaying && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    videoRef.current?.play().catch(() => undefined);
+                  }}
+                  aria-label="Play product video"
+                  className="absolute z-10 flex h-16 w-16 items-center justify-center rounded-full bg-primary text-background shadow-xl transition-transform hover:scale-105 active:scale-95 cursor-pointer"
+                >
+                  <Play className="h-7 w-7 fill-current ms-0.5" />
+                </button>
+              )}
             </motion.div>
           )}
 
@@ -274,10 +305,11 @@ export function ProductMediaGallery({
               className="relative h-full w-full"
             >
               <Product3DModelViewer
-                modelUrl={resolveProduct3DModel(product)}
+                modelUrl={uploadedModelUrl ?? resolveProduct3DModel(product)}
                 fallbackImage={activePhoto}
                 productName={localizedName}
                 language={language}
+                onClose={() => handleModeSwitch("photo")}
               />
             </motion.div>
           )}

@@ -7,7 +7,6 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import {
-  AlertCircle,
   Box,
   Expand,
   Loader2,
@@ -16,8 +15,8 @@ import {
   Pause,
   Play,
   Plus,
-  RefreshCw,
   RotateCcw,
+  X,
 } from "lucide-react";
 
 interface Product3DModelViewerProps {
@@ -25,6 +24,7 @@ interface Product3DModelViewerProps {
   fallbackImage: string;
   productName: string;
   language: "en" | "ar";
+  onClose?: () => void;
 }
 
 function checkWebGLSupport(): boolean {
@@ -45,19 +45,18 @@ export function Product3DModelViewer({
   fallbackImage,
   productName,
   language,
+  onClose,
 }: Product3DModelViewerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasHostRef = useRef<HTMLDivElement>(null);
   const controlsRef = useRef<OrbitControls | null>(null);
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
-  const defaultCameraPosRef = useRef<THREE.Vector3>(new THREE.Vector3(0, 0.4, 3));
+  const defaultCameraPosRef = useRef<THREE.Vector3>(new THREE.Vector3(0, 0.25, 3.1));
   const lerpTargetPosRef = useRef<THREE.Vector3 | null>(null);
 
   const [webglSupported, setWebglSupported] = useState(true);
-  const [loading, setLoading] = useState(Boolean(modelUrl));
+  const [loading, setLoading] = useState(true);
   const [progress, setProgress] = useState(0);
-  const [loadError, setLoadError] = useState(false);
-  const [retryCount, setRetryCount] = useState(0);
   const [autoRotate, setAutoRotate] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
@@ -80,9 +79,8 @@ export function Product3DModelViewer({
   }, []);
 
   useEffect(() => {
-    if (!modelUrl || !webglSupported) {
+    if (!webglSupported) {
       setLoading(false);
-      setLoadError(false);
       return;
     }
 
@@ -90,7 +88,6 @@ export function Product3DModelViewer({
     if (!host) return;
 
     setLoading(true);
-    setLoadError(false);
     setProgress(0);
 
     const width = host.clientWidth || 600;
@@ -130,7 +127,7 @@ export function Product3DModelViewer({
     camera.position.copy(defaultCameraPosRef.current);
     cameraRef.current = camera;
 
-    const hemiLight = new THREE.HemisphereLight(0xfafaf8, 0x171717, 0.55);
+    const hemiLight = new THREE.HemisphereLight(0xfafaf8, 0x171717, 0.6);
     scene.add(hemiLight);
 
     const keyLight = new THREE.DirectionalLight(0xffffff, 1.45);
@@ -140,7 +137,7 @@ export function Product3DModelViewer({
     keyLight.shadow.bias = -0.0005;
     scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight(0xfafaf8, 0.7);
+    const rimLight = new THREE.DirectionalLight(0xfafaf8, 0.75);
     rimLight.position.set(-4, 3, -4);
     scene.add(rimLight);
 
@@ -154,74 +151,156 @@ export function Product3DModelViewer({
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.dampingFactor = 0.06;
-    controls.enablePan = true;
-    controls.screenSpacePanning = true;
+    controls.enablePan = false;
     controls.enableZoom = true;
-    controls.minPolarAngle = 0.05;
-    controls.maxPolarAngle = Math.PI - 0.05;
+    controls.minPolarAngle = 0.08;
+    controls.maxPolarAngle = Math.PI - 0.08;
     controls.autoRotate = autoRotate;
-    controls.autoRotateSpeed = 1.8;
+    controls.autoRotateSpeed = 2.0;
     controls.addEventListener("start", () => {
       lerpTargetPosRef.current = null;
     });
     controlsRef.current = controls;
 
-    const loader = new GLTFLoader();
-    loader.setCrossOrigin("anonymous");
     let disposed = false;
-    let loadedModel: THREE.Object3D | null = null;
+    let activeObject: THREE.Object3D | null = null;
 
-    loader.load(
-      modelUrl,
-      (gltf) => {
-        if (disposed) return;
-        loadedModel = gltf.scene;
-
-        loadedModel.traverse((obj) => {
-          if (obj instanceof THREE.Mesh) {
-            obj.castShadow = true;
-            obj.receiveShadow = true;
+    // Build an interactive 360° 3D product display slab textured with the product's own image
+    const buildProductDisplay3D = () => {
+      const texLoader = new THREE.TextureLoader();
+      texLoader.setCrossOrigin("anonymous");
+      texLoader.load(
+        fallbackImage,
+        (texture) => {
+          if (disposed) {
+            texture.dispose();
+            return;
           }
-        });
+          texture.colorSpace = THREE.SRGBColorSpace;
+          texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 
-        const box = new THREE.Box3().setFromObject(loadedModel);
-        const center = box.getCenter(new THREE.Vector3());
-        const size = box.getSize(new THREE.Vector3());
-        const maxDim = Math.max(size.x, size.y, size.z) || 1;
+          const aspect =
+            texture.image && texture.image.height
+              ? texture.image.width / texture.image.height
+              : 4 / 3;
+          const cardH = 1.65;
+          const cardW = cardH * Math.min(1.6, Math.max(0.75, aspect));
+          const depth = 0.12;
 
-        loadedModel.position.sub(center);
-        shadowPlane.position.y = -size.y / 2 - 0.02;
-        scene.add(loadedModel);
+          const frameMat = new THREE.MeshStandardMaterial({
+            color: 0x171717,
+            metalness: 0.55,
+            roughness: 0.35,
+          });
+          const accentMat = new THREE.MeshStandardMaterial({
+            color: 0xf75a13,
+            metalness: 0.35,
+            roughness: 0.3,
+          });
+          const faceMat = new THREE.MeshStandardMaterial({
+            map: texture,
+            roughness: 0.25,
+            metalness: 0.05,
+          });
 
-        const fovRad = (camera.fov * Math.PI) / 180;
-        const fitDist = (maxDim / 2 / Math.tan(fovRad / 2)) * 1.45;
+          const group = new THREE.Group();
 
-        defaultCameraPosRef.current.set(0, maxDim * 0.18, fitDist);
-        camera.position.copy(defaultCameraPosRef.current);
-        camera.near = Math.max(0.01, fitDist / 100);
-        camera.far = fitDist * 40;
-        camera.updateProjectionMatrix();
+          const bodyGeo = new THREE.BoxGeometry(cardW, cardH, depth);
+          const bodyMesh = new THREE.Mesh(bodyGeo, [
+            frameMat,
+            frameMat,
+            accentMat,
+            frameMat,
+            faceMat,
+            faceMat,
+          ]);
+          bodyMesh.castShadow = true;
+          bodyMesh.receiveShadow = true;
+          group.add(bodyMesh);
 
-        controls.minDistance = fitDist * 0.45;
-        controls.maxDistance = fitDist * 3.0;
-        controls.target.set(0, 0, 0);
-        controls.update();
+          // Subtle pedestal base
+          const baseGeo = new THREE.CylinderGeometry(0.55, 0.65, 0.06, 48);
+          const baseMesh = new THREE.Mesh(baseGeo, frameMat);
+          baseMesh.position.y = -cardH / 2 - 0.14;
+          baseMesh.receiveShadow = true;
+          group.add(baseMesh);
 
-        setLoading(false);
-        setLoadError(false);
-      },
-      (xhr) => {
-        if (disposed) return;
-        if (xhr.total > 0) {
-          setProgress(Math.min(100, Math.round((xhr.loaded / xhr.total) * 100)));
+          shadowPlane.position.y = -cardH / 2 - 0.18;
+          scene.add(group);
+          activeObject = group;
+
+          defaultCameraPosRef.current.set(0, 0.2, 3.0);
+          camera.position.copy(defaultCameraPosRef.current);
+          controls.minDistance = 1.6;
+          controls.maxDistance = 6.0;
+          controls.target.set(0, 0, 0);
+          controls.update();
+
+          setLoading(false);
+        },
+        undefined,
+        () => {
+          if (!disposed) setLoading(false);
         }
-      },
-      () => {
-        if (disposed) return;
-        setLoading(false);
-        setLoadError(true);
-      }
-    );
+      );
+    };
+
+    if (modelUrl) {
+      const loader = new GLTFLoader();
+      loader.setCrossOrigin("anonymous");
+      loader.load(
+        modelUrl,
+        (gltf) => {
+          if (disposed) return;
+          activeObject = gltf.scene;
+
+          activeObject.traverse((obj) => {
+            if (obj instanceof THREE.Mesh) {
+              obj.castShadow = true;
+              obj.receiveShadow = true;
+            }
+          });
+
+          const box = new THREE.Box3().setFromObject(activeObject);
+          const center = box.getCenter(new THREE.Vector3());
+          const size = box.getSize(new THREE.Vector3());
+          const maxDim = Math.max(size.x, size.y, size.z) || 1;
+
+          activeObject.position.sub(center);
+          shadowPlane.position.y = -size.y / 2 - 0.02;
+          scene.add(activeObject);
+
+          const fovRad = (camera.fov * Math.PI) / 180;
+          const fitDist = (maxDim / 2 / Math.tan(fovRad / 2)) * 1.45;
+
+          defaultCameraPosRef.current.set(0, maxDim * 0.18, fitDist);
+          camera.position.copy(defaultCameraPosRef.current);
+          camera.near = Math.max(0.01, fitDist / 100);
+          camera.far = fitDist * 40;
+          camera.updateProjectionMatrix();
+
+          controls.minDistance = fitDist * 0.45;
+          controls.maxDistance = fitDist * 3.0;
+          controls.target.set(0, 0, 0);
+          controls.update();
+
+          setLoading(false);
+        },
+        (xhr) => {
+          if (disposed) return;
+          if (xhr.total > 0) {
+            setProgress(
+              Math.min(100, Math.round((xhr.loaded / xhr.total) * 100))
+            );
+          }
+        },
+        () => {
+          if (!disposed) buildProductDisplay3D();
+        }
+      );
+    } else {
+      buildProductDisplay3D();
+    }
 
     const resizeObserver = new ResizeObserver((entries) => {
       const entry = entries[0];
@@ -266,8 +345,8 @@ export function Product3DModelViewer({
       shadowPlaneGeo.dispose();
       shadowPlaneMat.dispose();
 
-      if (loadedModel) {
-        loadedModel.traverse((obj) => {
+      if (activeObject) {
+        activeObject.traverse((obj) => {
           if (obj instanceof THREE.Mesh) {
             obj.geometry?.dispose();
             const mats = Array.isArray(obj.material)
@@ -291,7 +370,7 @@ export function Product3DModelViewer({
       }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [modelUrl, webglSupported, retryCount]);
+  }, [modelUrl, fallbackImage, webglSupported]);
 
   const handleZoom = useCallback((factor: number) => {
     const cam = cameraRef.current;
@@ -315,17 +394,8 @@ export function Product3DModelViewer({
   }, []);
 
   const handleDoubleClick = useCallback(() => {
-    const cam = cameraRef.current;
-    const ctrl = controlsRef.current;
-    if (!cam || !ctrl) return;
-    const currentDist = cam.position.distanceTo(ctrl.target);
-    const defaultDist = defaultCameraPosRef.current.length();
-    if (currentDist < defaultDist * 0.8) {
-      handleReset();
-    } else {
-      handleZoom(0.72);
-    }
-  }, [handleReset, handleZoom]);
+    handleReset();
+  }, [handleReset]);
 
   const toggleFullscreen = useCallback(async () => {
     const el = containerRef.current;
@@ -341,7 +411,6 @@ export function Product3DModelViewer({
     }
   }, []);
 
-  // Unsupported browser fallback
   if (!webglSupported) {
     return (
       <div className="relative h-full w-full flex items-center justify-center bg-surface p-6 text-center">
@@ -364,76 +433,8 @@ export function Product3DModelViewer({
           <p className="small-text text-secondary/75">
             {language === "ar"
               ? "يرجى استخدام متصفح حديث يدعم WebGL لعرض النموذج التفاعلي."
-              : "Your browser does not support WebGL rendering. Please view the product photos instead."}
+              : "Your browser does not support WebGL rendering."}
           </p>
-        </div>
-      </div>
-    );
-  }
-
-  // Missing model state -> clean "3D Preview Coming Soon"
-  if (!modelUrl) {
-    return (
-      <div className="relative h-full w-full flex items-center justify-center bg-surface p-6 text-center">
-        <Image
-          src={fallbackImage}
-          alt={productName}
-          fill
-          sizes="(max-width: 1023px) 100vw, 50vw"
-          className="object-cover opacity-20 pointer-events-none"
-        />
-        <div className="relative z-10 max-w-xs rounded-2xl border border-border bg-background/95 p-6 space-y-2.5 shadow-sm">
-          <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-accent text-primary">
-            <Box className="h-5 w-5" />
-          </div>
-          <h3 className="heading-sub">
-            {language === "ar"
-              ? "المعاينة ثلاثية الأبعاد قريباً"
-              : "3D Preview Coming Soon"}
-          </h3>
-          <p className="small-text text-secondary/75">
-            {language === "ar"
-              ? "نعمل على تجهيز النموذج ثلاثي الأبعاد لهذا المنتج."
-              : "Interactive 3D inspection for this product will be available shortly."}
-          </p>
-        </div>
-      </div>
-    );
-  }
-
-  // Loading failure state with Retry option
-  if (loadError) {
-    return (
-      <div className="relative h-full w-full flex items-center justify-center bg-surface p-6 text-center">
-        <Image
-          src={fallbackImage}
-          alt={productName}
-          fill
-          sizes="(max-width: 1023px) 100vw, 50vw"
-          className="object-cover opacity-20 pointer-events-none"
-        />
-        <div className="relative z-10 max-w-xs rounded-2xl border border-border bg-background/95 p-6 space-y-3 shadow-sm">
-          <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-accent text-primary">
-            <AlertCircle className="h-5 w-5" />
-          </div>
-          <h3 className="heading-sub">
-            {language === "ar"
-              ? "تعذر تحميل النموذج ثلاثي الأبعاد"
-              : "Unable to Load 3D Model"}
-          </h3>
-          <p className="small-text text-secondary/75">
-            {language === "ar"
-              ? "تحقق من اتصال الإنترنت ثم أعد المحاولة."
-              : "Please check your connection and try loading the model again."}
-          </p>
-          <button
-            type="button"
-            onClick={() => setRetryCount((c) => c + 1)}
-            className="btn-primary py-2 px-4"
-          >
-            <RefreshCw className="h-4 w-4" />
-            <span>{language === "ar" ? "إعادة المحاولة" : "Retry"}</span>
-          </button>
         </div>
       </div>
     );
@@ -451,23 +452,36 @@ export function Product3DModelViewer({
         className="h-full w-full touch-none cursor-grab active:cursor-grabbing"
       />
 
-      {/* Loading Animation */}
+      {/* Top Right Close / Back to Gallery Button */}
+      {onClose && (
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label={language === "ar" ? "العودة إلى الصور" : "Back to Photos"}
+          className="absolute top-3 end-3 z-20 inline-flex items-center gap-1.5 rounded-full bg-background/95 border border-border px-3 py-1.5 small-text font-medium text-secondary hover:border-primary hover:text-primary transition-colors cursor-pointer"
+        >
+          <X className="h-3.5 w-3.5" />
+          <span>{language === "ar" ? "إغلاق" : "Close 3D"}</span>
+        </button>
+      )}
+
+      {/* Loading Indicator */}
       {loading && (
         <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-2 bg-surface/90 backdrop-blur-xs">
           <Loader2 className="h-7 w-7 animate-spin text-primary" />
           <span className="small-text font-medium text-secondary">
-            {language === "ar" ? "جاري تحميل النموذج..." : "Loading 3D Model..."}
+            {language === "ar" ? "جاري تحميل العرض 360°..." : "Loading 3D View..."}
             {progress > 0 ? ` ${progress}%` : ""}
           </span>
         </div>
       )}
 
-      {/* Interactive 3D Controls */}
+      {/* Interactive 3D / 360° Controls */}
       <div className="absolute bottom-3 inset-x-3 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
         <span className="pointer-events-auto label-text rounded-full bg-secondary/85 text-background px-3 py-1">
           {language === "ar"
-            ? "اسحب للتدوير · مرر للتكبير"
-            : "Drag to rotate · Scroll to zoom · Double-click"}
+            ? "اسحب للتدوير 360° · مرر للتكبير"
+            : "Drag 360° · Scroll to zoom · Double-click reset"}
         </span>
 
         <div className="pointer-events-auto flex items-center gap-1.5">
@@ -507,7 +521,7 @@ export function Product3DModelViewer({
           <button
             type="button"
             onClick={handleReset}
-            aria-label="Reset camera view"
+            aria-label="Reset rotation"
             className="inline-flex items-center gap-1 rounded-full bg-background/95 border border-border px-3 py-1.5 small-text font-medium text-secondary hover:border-primary cursor-pointer"
           >
             <RotateCcw className="h-3.5 w-3.5" />

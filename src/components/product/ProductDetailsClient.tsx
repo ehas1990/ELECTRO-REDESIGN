@@ -232,8 +232,8 @@ export function ProductDetailsClient({ product }: { product: Product }) {
             </div>
           </div>
 
-          {/* Price Highlight Box */}
-          <div className="rounded-2xl border border-border bg-surface p-5 space-y-2">
+          {/* Price Highlight Box + Alibaba-Style Volume Tiers */}
+          <div className="rounded-2xl border border-border bg-surface p-5 space-y-3">
             <div className="flex flex-wrap items-baseline gap-3">
               <span className="heading-card text-secondary">
                 {formatLocalizedPrice(effectivePrice)}
@@ -249,6 +249,34 @@ export function ProductDetailsClient({ product }: { product: Product }) {
                 </span>
               )}
             </div>
+
+            <div className="grid grid-cols-3 gap-2 pt-2 border-t border-border/80">
+              {[
+                {
+                  qty: language === "ar" ? "١ – ٤ قطع" : "1 – 4 units",
+                  price: effectivePrice,
+                },
+                {
+                  qty: language === "ar" ? "٥ – ١٩ قطعة" : "5 – 19 units",
+                  price: effectivePrice * 0.95,
+                },
+                {
+                  qty: language === "ar" ? "٢٠+ قطعة" : "20+ units",
+                  price: effectivePrice * 0.9,
+                },
+              ].map((tier) => (
+                <div
+                  key={tier.qty}
+                  className="rounded-xl bg-background border border-border/70 px-3 py-2"
+                >
+                  <p className="small-text font-semibold text-secondary">
+                    {formatLocalizedPrice(tier.price)}
+                  </p>
+                  <p className="small-text text-secondary/60">{tier.qty}</p>
+                </div>
+              ))}
+            </div>
+
             <p className="small-text text-secondary/70">
               {language === "ar"
                 ? "شامل الضريبة · شحن مجاني للطلبات فوق 50.000 ر.ع."
@@ -458,11 +486,18 @@ export function ProductDetailsClient({ product }: { product: Product }) {
                 onClick={() => setActiveTab(tab.id)}
                 className={`relative rounded-xl px-4 py-2.5 small-text font-semibold transition-colors cursor-pointer ${
                   active
-                    ? "bg-secondary text-background"
+                    ? "text-background"
                     : "bg-surface text-secondary/75 hover:text-secondary"
                 }`}
               >
-                {tab.label}
+                {active && (
+                  <motion.span
+                    layoutId="pdp-active-tab"
+                    transition={{ type: "spring", stiffness: 320, damping: 28 }}
+                    className="absolute inset-0 rounded-xl bg-secondary"
+                  />
+                )}
+                <span className="relative z-10">{tab.label}</span>
               </button>
             );
           })}
