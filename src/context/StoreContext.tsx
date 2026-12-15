@@ -23,6 +23,15 @@ import {
   UserProfile,
 } from "@/types/store";
 
+export interface AddToCartOptions {
+  colorId?: string;
+  colorName?: string;
+  editionId?: string;
+  editionName?: string;
+  unitPrice?: number;
+  maxStock?: number;
+}
+
 interface StoreContextValue {
   cart: CartItem[];
   wishlist: string[];
@@ -35,9 +44,22 @@ interface StoreContextValue {
   cartSubtotal: number;
   shippingFee: number;
   cartTotal: number;
-  addToCart: (productId: string, quantity?: number) => void;
-  updateCartQuantity: (productId: string, quantity: number) => void;
-  removeFromCart: (productId: string) => void;
+  addToCart: (
+    productId: string,
+    quantity?: number,
+    options?: AddToCartOptions
+  ) => void;
+  updateCartQuantity: (
+    productId: string,
+    quantity: number,
+    colorId?: string,
+    editionId?: string
+  ) => void;
+  removeFromCart: (
+    productId: string,
+    colorId?: string,
+    editionId?: string
+  ) => void;
   clearCart: () => void;
   toggleWishlist: (productId: string) => void;
   isWishlisted: (productId: string) => boolean;
@@ -142,44 +164,84 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const addToCart = useCallback(
-    (productId: string, quantity = 1) => {
+    (productId: string, quantity = 1, options?: AddToCartOptions) => {
       const product = getProductById(productId);
       if (!product || !product.inStock) return;
+      const limit = options?.maxStock ?? product.stockCount;
       setCart((prev) => {
-        const existing = prev.find((item) => item.productId === productId);
+        const existing = prev.find(
+          (item) =>
+            item.productId === productId &&
+            (item.colorId ?? "") === (options?.colorId ?? "") &&
+            (item.editionId ?? "") === (options?.editionId ?? "")
+        );
         if (existing) {
           return prev.map((item) =>
-            item.productId === productId
-              ? { ...item, quantity: Math.min(product.stockCount, item.quantity + quantity) }
+            item.productId === productId &&
+            (item.colorId ?? "") === (options?.colorId ?? "") &&
+            (item.editionId ?? "") === (options?.editionId ?? "")
+              ? {
+                  ...item,
+                  quantity: Math.min(limit, item.quantity + quantity),
+                  unitPrice: options?.unitPrice ?? item.unitPrice,
+                }
               : item
           );
         }
-        return [...prev, { productId, quantity: Math.min(product.stockCount, quantity) }];
+        return [
+          ...prev,
+          {
+            productId,
+            quantity: Math.min(limit, quantity),
+            colorId: options?.colorId,
+            colorName: options?.colorName,
+            editionId: options?.editionId,
+            editionName: options?.editionName,
+            unitPrice: options?.unitPrice,
+          },
+        ];
       });
       showToast(`Added ${product.name} to cart`);
     },
     [showToast]
   );
 
-  const updateCartQuantity = useCallback((productId: string, quantity: number) => {
-    if (quantity <= 0) {
-      setCart((prev) => prev.filter((item) => item.productId !== productId));
-      return;
-    }
-    const product = getProductById(productId);
-    const maxQty = product?.stockCount ?? 99;
-    setCart((prev) =>
-      prev.map((item) =>
-        item.productId === productId
-          ? { ...item, quantity: Math.min(maxQty, quantity) }
-          : item
-      )
-    );
-  }, []);
+  const updateCartQuantity = useCallback(
+    (
+      productId: string,
+      quantity: number,
+      colorId?: string,
+      editionId?: string
+    ) => {
+      const matches = (item: CartItem) =>
+        item.productId === productId &&
+        (colorId === undefined ? true : (item.colorId ?? "") === colorId) &&
+        (editionId === undefined ? true : (item.editionId ?? "") === editionId);
+
+      if (quantity <= 0) {
+        setCart((prev) => prev.filter((item) => !matches(item)));
+        return;
+      }
+      const product = getProductById(productId);
+      const maxQty = product?.stockCount ?? 99;
+      setCart((prev) =>
+        prev.map((item) =>
+          matches(item)
+            ? { ...item, quantity: Math.min(maxQty, quantity) }
+            : item
+        )
+      );
+    },
+    []
+  );
 
   const removeFromCart = useCallback(
-    (productId: string) => {
-      setCart((prev) => prev.filter((item) => item.productId !== productId));
+    (productId: string, colorId?: string, editionId?: string) => {
+      const matches = (item: CartItem) =>
+        item.productId === productId &&
+        (colorId === undefined ? true : (item.colorId ?? "") === colorId) &&
+        (editionId === undefined ? true : (item.editionId ?? "") === editionId);
+      setCart((prev) => prev.filter((item) => !matches(item)));
       showToast("Removed item from cart");
     },
     [showToast]
@@ -311,7 +373,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     () =>
       cart.reduce((sum, item) => {
         const product = getProductById(item.productId);
-        return sum + (product ? product.price * item.quantity : 0);
+        const unit = item.unitPrice ?? product?.price ?? 0;
+        return sum + unit * item.quantity;
       }, 0),
     [cart]
   );

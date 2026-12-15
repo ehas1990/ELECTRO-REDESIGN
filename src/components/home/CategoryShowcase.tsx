@@ -160,8 +160,8 @@ export function CategoryShowcase() {
     if (typeof window === "undefined") return;
     const updateSpread = () => {
       const w = window.innerWidth;
-      if (w < 640) setSpread(175);
-      else if (w < 1024) setSpread(225);
+      if (w < 640) setSpread(195);
+      else if (w <= 1024) setSpread(240);
       else setSpread(295);
     };
     updateSpread();
@@ -223,6 +223,87 @@ export function CategoryShowcase() {
     return () => el.removeEventListener("wheel", onWheel);
   }, [targetPosition]);
 
+  // Mobile & Tablet (<= 1024px) finger-tracking touch swipe with momentum
+  const didSwipeRef = useRef(false);
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el) return;
+
+    let startX = 0;
+    let startY = 0;
+    let lastX = 0;
+    let lastTime = 0;
+    let startPos = 0;
+    let lock: "none" | "horizontal" | "vertical" = "none";
+
+    const onTouchStart = (e: TouchEvent) => {
+      if (window.innerWidth > 1024 || e.touches.length !== 1) return;
+      const t = e.touches[0];
+      startX = t.clientX;
+      startY = t.clientY;
+      lastX = t.clientX;
+      lastTime = performance.now();
+      startPos = targetPosition.get();
+      lock = "none";
+      didSwipeRef.current = false;
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      if (window.innerWidth > 1024 || e.touches.length !== 1) return;
+      if (lock === "vertical") return;
+
+      const t = e.touches[0];
+      const dx = t.clientX - startX;
+      const dy = t.clientY - startY;
+
+      if (lock === "none") {
+        if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+        lock = Math.abs(dx) > Math.abs(dy) ? "horizontal" : "vertical";
+        if (lock === "vertical") return;
+      }
+
+      e.preventDefault();
+      didSwipeRef.current = true;
+      const dirMultiplier = isRtl ? -1 : 1;
+      const nextPos = startPos - (dx / spread) * dirMultiplier;
+      targetPosition.set(nextPos);
+
+      lastX = t.clientX;
+      lastTime = performance.now();
+    };
+
+    const onTouchEnd = (e: TouchEvent) => {
+      if (lock !== "horizontal") return;
+      const endX = e.changedTouches[0]?.clientX ?? lastX;
+      const dt = Math.max(16, performance.now() - lastTime);
+      const velocity = (endX - lastX) / dt; // px per ms
+      const dirMultiplier = isRtl ? -1 : 1;
+      const momentumSteps = Math.max(
+        -1.2,
+        Math.min(1.2, -(velocity * 140) / spread)
+      );
+      const snapped = Math.round(
+        targetPosition.get() + momentumSteps * dirMultiplier
+      );
+      targetPosition.set(snapped);
+      lock = "none";
+      setTimeout(() => {
+        didSwipeRef.current = false;
+      }, 120);
+    };
+
+    el.addEventListener("touchstart", onTouchStart, { passive: true });
+    el.addEventListener("touchmove", onTouchMove, { passive: false });
+    el.addEventListener("touchend", onTouchEnd, { passive: true });
+    el.addEventListener("touchcancel", onTouchEnd, { passive: true });
+    return () => {
+      el.removeEventListener("touchstart", onTouchStart);
+      el.removeEventListener("touchmove", onTouchMove);
+      el.removeEventListener("touchend", onTouchEnd);
+      el.removeEventListener("touchcancel", onTouchEnd);
+    };
+  }, [targetPosition, spread, isRtl]);
+
   // Compute starting price per category from real catalog data
   const startingPrices = useMemo(() => {
     const map: Record<string, number> = {};
@@ -264,7 +345,13 @@ export function CategoryShowcase() {
       {/* Full-Width 3D Carousel Stage (No Arrows, No Pagination) */}
       <div
         ref={stageRef}
-        className="relative w-full h-[250px] sm:h-[290px] lg:h-[340px] select-none"
+        onClickCapture={(e) => {
+          if (didSwipeRef.current) {
+            e.preventDefault();
+            e.stopPropagation();
+          }
+        }}
+        className="relative w-full h-[250px] sm:h-[290px] lg:h-[340px] select-none touch-pan-y"
         style={{ perspective: 1200 }}
       >
         {CATEGORIES.map((category, idx) => {

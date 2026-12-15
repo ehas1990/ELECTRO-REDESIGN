@@ -43,6 +43,7 @@ interface ProductMediaGalleryProps {
   localizedName: string;
   discount: number;
   saveLabel: string;
+  selectedVariantImage?: string;
 }
 
 export function ProductMediaGallery({
@@ -50,6 +51,7 @@ export function ProductMediaGallery({
   localizedName,
   discount,
   saveLabel,
+  selectedVariantImage,
 }: ProductMediaGalleryProps) {
   const { language } = useLanguage();
   const prefersReduced = useReducedMotion();
@@ -121,6 +123,16 @@ export function ProductMediaGallery({
     setSpinIndex(0);
   }, [product.id]);
 
+  // Sync displayed photo when a color variation is selected
+  useEffect(() => {
+    if (!selectedVariantImage) return;
+    const idx = galleryImages.indexOf(selectedVariantImage);
+    if (idx >= 0) {
+      setActivePhotoIdx(idx);
+      setPhotoZoomed(false);
+    }
+  }, [selectedVariantImage, galleryImages]);
+
   // Stop previous video playback when switching away from VIDEO mode or changing video
   useEffect(() => {
     if (mode !== "video" && videoRef.current) {
@@ -146,8 +158,36 @@ export function ProductMediaGallery({
     setActiveVideoIdx(idx);
   };
 
-  const activePhoto = galleryImages[activePhotoIdx] ?? product.image;
+  const activePhoto =
+    selectedVariantImage &&
+    !galleryImages.includes(selectedVariantImage) &&
+    activePhotoIdx === 0
+      ? selectedVariantImage
+      : (galleryImages[activePhotoIdx] ?? product.image);
   const activeVideo = productVideos[activeVideoIdx];
+  const touchStartXRef = useRef<number | null>(null);
+
+  const goPrevPhoto = () => {
+    setPhotoZoomed(false);
+    setActivePhotoIdx(
+      (i) => (i - 1 + galleryImages.length) % galleryImages.length
+    );
+  };
+
+  const goNextPhoto = () => {
+    setPhotoZoomed(false);
+    setActivePhotoIdx((i) => (i + 1) % galleryImages.length);
+  };
+
+  const goPrevVideo = () => {
+    handleSelectVideo(
+      (activeVideoIdx - 1 + productVideos.length) % productVideos.length
+    );
+  };
+
+  const goNextVideo = () => {
+    handleSelectVideo((activeVideoIdx + 1) % productVideos.length);
+  };
 
   // 360° Spin pointer handlers
   const handleSpinPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -187,7 +227,22 @@ export function ProductMediaGallery({
               animate={{ opacity: 1 }}
               exit={prefersReduced ? undefined : { opacity: 0 }}
               transition={{ duration: 0.2 }}
-              className="relative h-full w-full overflow-hidden"
+              onTouchStart={(e) => {
+                touchStartXRef.current = e.touches[0]?.clientX ?? null;
+              }}
+              onTouchEnd={(e) => {
+                if (touchStartXRef.current === null || galleryImages.length <= 1)
+                  return;
+                const dx =
+                  (e.changedTouches[0]?.clientX ?? touchStartXRef.current) -
+                  touchStartXRef.current;
+                touchStartXRef.current = null;
+                if (Math.abs(dx) > 40) {
+                  if (dx > 0) goPrevPhoto();
+                  else goNextPhoto();
+                }
+              }}
+              className="group/stage relative h-full w-full overflow-hidden"
             >
               <Image
                 src={activePhoto}
@@ -228,29 +283,26 @@ export function ProductMediaGallery({
 
               {galleryImages.length > 1 && (
                 <>
-                  <button
+                  <motion.button
+                    whileHover={prefersReduced ? undefined : { scale: 1.08 }}
+                    whileTap={prefersReduced ? undefined : { scale: 0.92 }}
                     type="button"
-                    onClick={() =>
-                      setActivePhotoIdx(
-                        (i) =>
-                          (i - 1 + galleryImages.length) % galleryImages.length
-                      )
-                    }
+                    onClick={goPrevPhoto}
                     aria-label="Previous photo"
-                    className="absolute start-3 top-1/2 -translate-y-1/2 z-20 flex h-9 w-9 items-center justify-center rounded-full bg-background/90 border border-border text-secondary hover:border-primary hover:text-primary transition-colors cursor-pointer"
+                    className="absolute start-3 top-1/2 -translate-y-1/2 z-20 flex h-10 w-10 items-center justify-center rounded-full bg-background/90 border border-border text-secondary shadow-sm hover:border-primary hover:text-primary transition-all cursor-pointer md:opacity-75 md:group-hover/stage:opacity-100"
                   >
-                    <ChevronLeft className="h-4 w-4" />
-                  </button>
-                  <button
+                    <ChevronLeft className="h-5 w-5" />
+                  </motion.button>
+                  <motion.button
+                    whileHover={prefersReduced ? undefined : { scale: 1.08 }}
+                    whileTap={prefersReduced ? undefined : { scale: 0.92 }}
                     type="button"
-                    onClick={() =>
-                      setActivePhotoIdx((i) => (i + 1) % galleryImages.length)
-                    }
+                    onClick={goNextPhoto}
                     aria-label="Next photo"
-                    className="absolute end-3 top-1/2 -translate-y-1/2 z-20 flex h-9 w-9 items-center justify-center rounded-full bg-background/90 border border-border text-secondary hover:border-primary hover:text-primary transition-colors cursor-pointer"
+                    className="absolute end-3 top-1/2 -translate-y-1/2 z-20 flex h-10 w-10 items-center justify-center rounded-full bg-background/90 border border-border text-secondary shadow-sm hover:border-primary hover:text-primary transition-all cursor-pointer md:opacity-75 md:group-hover/stage:opacity-100"
                   >
-                    <ChevronRight className="h-4 w-4" />
-                  </button>
+                    <ChevronRight className="h-5 w-5" />
+                  </motion.button>
                 </>
               )}
             </motion.div>
@@ -264,7 +316,25 @@ export function ProductMediaGallery({
               animate={{ opacity: 1 }}
               exit={prefersReduced ? undefined : { opacity: 0 }}
               transition={{ duration: 0.2 }}
-              className="relative h-full w-full flex flex-col items-center justify-center bg-secondary"
+              onTouchStart={(e) => {
+                touchStartXRef.current = e.touches[0]?.clientX ?? null;
+              }}
+              onTouchEnd={(e) => {
+                if (
+                  touchStartXRef.current === null ||
+                  productVideos.length <= 1
+                )
+                  return;
+                const dx =
+                  (e.changedTouches[0]?.clientX ?? touchStartXRef.current) -
+                  touchStartXRef.current;
+                touchStartXRef.current = null;
+                if (Math.abs(dx) > 40) {
+                  if (dx > 0) goPrevVideo();
+                  else goNextVideo();
+                }
+              }}
+              className="group/stage relative h-full w-full flex flex-col items-center justify-center bg-secondary"
             >
               <video
                 ref={videoRef}
@@ -290,6 +360,31 @@ export function ProductMediaGallery({
                 >
                   <Play className="h-7 w-7 fill-current ms-0.5" />
                 </button>
+              )}
+
+              {productVideos.length > 1 && (
+                <>
+                  <motion.button
+                    whileHover={prefersReduced ? undefined : { scale: 1.08 }}
+                    whileTap={prefersReduced ? undefined : { scale: 0.92 }}
+                    type="button"
+                    onClick={goPrevVideo}
+                    aria-label="Previous video"
+                    className="absolute start-3 top-1/2 -translate-y-1/2 z-20 flex h-10 w-10 items-center justify-center rounded-full bg-background/90 border border-border text-secondary shadow-sm hover:border-primary hover:text-primary transition-all cursor-pointer md:opacity-75 md:group-hover/stage:opacity-100"
+                  >
+                    <ChevronLeft className="h-5 w-5" />
+                  </motion.button>
+                  <motion.button
+                    whileHover={prefersReduced ? undefined : { scale: 1.08 }}
+                    whileTap={prefersReduced ? undefined : { scale: 0.92 }}
+                    type="button"
+                    onClick={goNextVideo}
+                    aria-label="Next video"
+                    className="absolute end-3 top-1/2 -translate-y-1/2 z-20 flex h-10 w-10 items-center justify-center rounded-full bg-background/90 border border-border text-secondary shadow-sm hover:border-primary hover:text-primary transition-all cursor-pointer md:opacity-75 md:group-hover/stage:opacity-100"
+                  >
+                    <ChevronRight className="h-5 w-5" />
+                  </motion.button>
+                </>
               )}
             </motion.div>
           )}
@@ -499,60 +594,6 @@ export function ProductMediaGallery({
             );
           })}
         </div>
-
-        {/* Multi-image strip when in PHOTO mode */}
-        {mode === "photo" && galleryImages.length > 1 && (
-          <div className="flex items-center gap-2.5 overflow-x-auto pb-1">
-            {galleryImages.map((img, i) => (
-              <button
-                key={`${img}-${i}`}
-                type="button"
-                onClick={() => {
-                  setActivePhotoIdx(i);
-                  setPhotoZoomed(false);
-                }}
-                className={`relative h-16 w-20 shrink-0 overflow-hidden rounded-xl border bg-surface cursor-pointer transition-all ${
-                  activePhotoIdx === i
-                    ? "border-primary ring-2 ring-primary/25"
-                    : "border-border hover:border-secondary"
-                }`}
-              >
-                <Image
-                  src={img}
-                  alt={`${localizedName} ${i + 1}`}
-                  fill
-                  className="object-cover"
-                />
-              </button>
-            ))}
-          </div>
-        )}
-
-        {/* Multi-video thumbnail strip when in VIDEO mode */}
-        {mode === "video" && productVideos.length > 1 && (
-          <div className="flex items-center gap-2.5 overflow-x-auto pb-1">
-            {productVideos.map((vid, i) => (
-              <button
-                key={`${vid.url}-${i}`}
-                type="button"
-                onClick={() => handleSelectVideo(i)}
-                className={`relative flex items-center gap-2 h-14 px-3 shrink-0 rounded-xl border bg-surface cursor-pointer transition-all ${
-                  activeVideoIdx === i
-                    ? "border-primary ring-2 ring-primary/25 text-primary"
-                    : "border-border text-secondary hover:border-secondary"
-                }`}
-              >
-                <Play className="h-4 w-4 shrink-0" />
-                <span className="small-text font-medium whitespace-nowrap">
-                  {vid.title ??
-                    (language === "ar"
-                      ? `فيديو ${i + 1}`
-                      : `Video ${i + 1}`)}
-                </span>
-              </button>
-            ))}
-          </div>
-        )}
       </div>
 
       {/* FULLSCREEN LIGHTBOX MODAL */}

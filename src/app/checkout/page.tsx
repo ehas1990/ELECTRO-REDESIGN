@@ -52,13 +52,20 @@ export default function CheckoutPage() {
     setError("");
 
     const order = createOrder({
-      items: detailedItems.map(({ product, quantity }) => ({
-        productId: product.id,
-        name: product.name,
-        price: product.price,
-        quantity,
-        image: product.image,
-      })),
+      items: detailedItems.map(
+        ({ product, quantity, colorName, editionName, unitPrice }) => ({
+          productId: product.id,
+          name:
+            colorName || editionName
+              ? `${product.name} (${[colorName, editionName]
+                  .filter(Boolean)
+                  .join(", ")})`
+              : product.name,
+          price: unitPrice ?? product.price,
+          quantity,
+          image: product.image,
+        })
+      ),
       subtotal: cartSubtotal,
       shipping: shippingFee,
       total: cartTotal,
@@ -283,35 +290,53 @@ export default function CheckoutPage() {
             <h2 className="heading-card">{t.orderSummary}</h2>
 
             <div className="space-y-3 max-h-72 overflow-y-auto pe-1">
-              {detailedItems.map(({ product, quantity }) => {
-                const loc = getLocalizedProduct(product);
-                return (
-                  <div
-                    key={product.id}
-                    className="flex items-center gap-3 rounded-xl bg-background border border-border p-3"
-                  >
-                    <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-surface">
-                      <Image
-                        src={product.image}
-                        alt={loc.name}
-                        fill
-                        className="object-cover"
-                      />
+              {detailedItems.map(
+                ({
+                  product,
+                  quantity,
+                  colorId,
+                  colorName,
+                  editionId,
+                  editionName,
+                  unitPrice,
+                }) => {
+                  const loc = getLocalizedProduct(product);
+                  const pricePerUnit = unitPrice ?? product.price;
+                  return (
+                    <div
+                      key={`${product.id}-${colorId ?? ""}-${editionId ?? ""}`}
+                      className="flex items-center gap-3 rounded-xl bg-background border border-border p-3"
+                    >
+                      <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-surface">
+                        <Image
+                          src={product.image}
+                          alt={loc.name}
+                          fill
+                          className="object-cover"
+                        />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="small-text font-medium text-secondary truncate">
+                          {loc.name}
+                        </p>
+                        {(colorName || editionName) && (
+                          <p className="small-text text-secondary/55 truncate">
+                            {[colorName, editionName]
+                              .filter(Boolean)
+                              .join(" · ")}
+                          </p>
+                        )}
+                        <p className="small-text text-secondary/60">
+                          × {quantity}
+                        </p>
+                      </div>
+                      <span className="small-text font-semibold text-secondary">
+                        {formatLocalizedPrice(pricePerUnit * quantity)}
+                      </span>
                     </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="small-text font-medium text-secondary truncate">
-                        {loc.name}
-                      </p>
-                      <p className="small-text text-secondary/60">
-                        × {quantity}
-                      </p>
-                    </div>
-                    <span className="small-text font-semibold text-secondary">
-                      {formatLocalizedPrice(product.price * quantity)}
-                    </span>
-                  </div>
-                );
-              })}
+                  );
+                }
+              )}
             </div>
 
             <div className="space-y-2.5 pt-3 border-t border-border">

@@ -91,85 +91,118 @@ export default function CartPage() {
               </div>
             </div>
 
-            {detailedItems.map(({ product, quantity }) => {
-              const loc = getLocalizedProduct(product);
-              return (
-                <div
-                  key={product.id}
-                  className="flex flex-col sm:flex-row items-start sm:items-center gap-4 sm:gap-6 rounded-2xl border border-border bg-background p-4 sm:p-5 text-start"
-                >
-                  <Link
-                    href={`/product/${product.slug}`}
-                    className="relative h-24 w-28 shrink-0 overflow-hidden rounded-xl bg-surface border border-border"
+            {detailedItems.map(
+              ({
+                product,
+                quantity,
+                colorId,
+                colorName,
+                editionId,
+                editionName,
+                unitPrice,
+              }) => {
+                const loc = getLocalizedProduct(product);
+                const pricePerUnit = unitPrice ?? product.price;
+                const rowKey = `${product.id}-${colorId ?? ""}-${editionId ?? ""}`;
+                return (
+                  <div
+                    key={rowKey}
+                    className="flex flex-col sm:flex-row items-start sm:items-center gap-4 sm:gap-6 rounded-2xl border border-border bg-background p-4 sm:p-5 text-start"
                   >
-                    <Image
-                      src={product.image}
-                      alt={loc.name}
-                      fill
-                      className="object-cover"
-                    />
-                  </Link>
-
-                  <div className="flex-1 min-w-0">
-                    <span className="small-text text-secondary/60">
-                      {product.brand}
-                    </span>
                     <Link
                       href={`/product/${product.slug}`}
-                      className="product-title block hover:text-primary transition-colors mb-1"
+                      className="relative h-24 w-28 shrink-0 overflow-hidden rounded-xl bg-surface border border-border"
                     >
-                      {loc.name}
+                      <Image
+                        src={product.image}
+                        alt={loc.name}
+                        fill
+                        className="object-cover"
+                      />
                     </Link>
-                    <p className="price-text text-secondary">
-                      {formatLocalizedPrice(product.price)}
-                    </p>
-                  </div>
 
-                  <div className="flex items-center justify-between w-full sm:w-auto gap-4">
-                    <div className="flex items-center rounded-xl border border-border bg-surface">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          updateCartQuantity(product.id, quantity - 1)
-                        }
-                        aria-label="Decrease quantity"
-                        className="p-2.5 text-secondary hover:text-primary cursor-pointer"
-                      >
-                        <Minus className="h-4 w-4" />
-                      </button>
-                      <span className="w-8 text-center small-text font-semibold">
-                        {quantity}
+                    <div className="flex-1 min-w-0">
+                      <span className="small-text text-secondary/60">
+                        {product.brand}
                       </span>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          updateCartQuantity(product.id, quantity + 1)
-                        }
-                        aria-label="Increase quantity"
-                        className="p-2.5 text-secondary hover:text-primary cursor-pointer"
+                      <Link
+                        href={`/product/${product.slug}`}
+                        className="product-title block hover:text-primary transition-colors mb-1"
                       >
-                        <Plus className="h-4 w-4" />
-                      </button>
-                    </div>
-
-                    <div className="text-end min-w-[96px]">
+                        {loc.name}
+                      </Link>
+                      {(colorName || editionName) && (
+                        <p className="small-text text-secondary/65 mb-1">
+                          {[colorName, editionName].filter(Boolean).join(" · ")}
+                        </p>
+                      )}
                       <p className="price-text text-secondary">
-                        {formatLocalizedPrice(product.price * quantity)}
+                        {formatLocalizedPrice(pricePerUnit)}
                       </p>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() => removeFromCart(product.id)}
-                      aria-label={`Remove ${loc.name}`}
-                      className="flex h-9 w-9 items-center justify-center rounded-xl border border-border text-secondary/65 hover:border-primary hover:text-primary transition-colors cursor-pointer"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
+                    <div className="flex items-center justify-between w-full sm:w-auto gap-4">
+                      <div className="flex items-center rounded-xl border border-border bg-surface">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateCartQuantity(
+                              product.id,
+                              quantity - 1,
+                              colorId ?? "",
+                              editionId ?? ""
+                            )
+                          }
+                          aria-label="Decrease quantity"
+                          className="p-2.5 text-secondary hover:text-primary cursor-pointer"
+                        >
+                          <Minus className="h-4 w-4" />
+                        </button>
+                        <span className="w-8 text-center small-text font-semibold">
+                          {quantity}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateCartQuantity(
+                              product.id,
+                              quantity + 1,
+                              colorId ?? "",
+                              editionId ?? ""
+                            )
+                          }
+                          aria-label="Increase quantity"
+                          className="p-2.5 text-secondary hover:text-primary cursor-pointer"
+                        >
+                          <Plus className="h-4 w-4" />
+                        </button>
+                      </div>
+
+                      <div className="text-end min-w-[96px]">
+                        <p className="price-text text-secondary">
+                          {formatLocalizedPrice(pricePerUnit * quantity)}
+                        </p>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          removeFromCart(
+                            product.id,
+                            colorId ?? "",
+                            editionId ?? ""
+                          )
+                        }
+                        aria-label={`Remove ${loc.name}`}
+                        className="flex h-9 w-9 items-center justify-center rounded-xl border border-border text-secondary/65 hover:border-primary hover:text-primary transition-colors cursor-pointer"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
                   </div>
-                </div>
-              );
-            })}
+                );
+              }
+            )}
           </div>
 
           {/* Order Summary */}

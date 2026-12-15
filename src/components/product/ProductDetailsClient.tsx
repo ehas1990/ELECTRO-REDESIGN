@@ -11,7 +11,10 @@ import {
 import {
   Check,
   ChevronRight,
+  Headphones,
   Heart,
+  Loader2,
+  Lock,
   Minus,
   Plus,
   RotateCcw,
@@ -33,19 +36,13 @@ import { useStore } from "@/context/StoreContext";
 import { useLanguage } from "@/context/LanguageContext";
 import { ProductCard } from "@/components/product/ProductCard";
 import { ProductMediaGallery } from "@/components/product/ProductMediaGallery";
+import {
+  computeUnitPrice,
+  getProductColorVariations,
+  getWholesaleDiscountRate,
+} from "@/lib/productVariations";
 
 type DetailTab = "overview" | "specs" | "reviews" | "shipping";
-
-const COLOR_OPTIONS = [
-  { id: "charcoal", label: "Titanium Charcoal", hex: "#171717" },
-  { id: "silver", label: "Warm Silver", hex: "#F1F2F3" },
-  { id: "orange", label: "Electric Orange", hex: "#F75A13" },
-];
-
-const EDITION_OPTIONS = [
-  { id: "standard", label: "Standard Edition", delta: 0 },
-  { id: "pro-care", label: "+2 Year ElectroCare", delta: 12 },
-];
 
 export function ProductDetailsClient({ product }: { product: Product }) {
   const router = useRouter();
@@ -58,6 +55,7 @@ export function ProductDetailsClient({ product }: { product: Product }) {
     recentlyViewed,
     getReviewsForProduct,
     addProductReview,
+    showToast,
     user,
   } = useStore();
   const {
@@ -68,11 +66,19 @@ export function ProductDetailsClient({ product }: { product: Product }) {
     getLocalizedCategory,
   } = useLanguage();
 
+  const colorVariations = useMemo(
+    () => getProductColorVariations(product),
+    [product]
+  );
+
   // Variations & Buy Box state
-  const [selectedColor, setSelectedColor] = useState(COLOR_OPTIONS[0].id);
-  const [selectedEdition, setSelectedEdition] = useState(EDITION_OPTIONS[0].id);
+  const [selectedColor, setSelectedColor] = useState(
+    colorVariations[0]?.id ?? "charcoal"
+  );
   const [quantity, setQuantity] = useState(1);
+  const [isAdding, setIsAdding] = useState(false);
   const [added, setAdded] = useState(false);
+  const [isBuyingNow, setIsBuyingNow] = useState(false);
 
   // Tabs & Review form state
   const [activeTab, setActiveTab] = useState<DetailTab>("overview");
@@ -84,8 +90,15 @@ export function ProductDetailsClient({ product }: { product: Product }) {
 
   useEffect(() => {
     recordProductView(product.id);
+    setSelectedColor(colorVariations[0]?.id ?? "charcoal");
     setQuantity(1);
-  }, [product.id, recordProductView]);
+    setAdded(false);
+    setIsAdding(false);
+    setIsBuyingNow(false);
+  }, [product.id, recordProductView, colorVariations]);
+
+  const activeVariation =
+    colorVariations.find((v) => v.id === selectedColor) ?? colorVariations[0];
 
   const wishlisted = isWishlisted(product.id);
   const discount = getDiscountPercent(product.price, product.originalPrice);
@@ -96,9 +109,24 @@ export function ProductDetailsClient({ product }: { product: Product }) {
     ? getLocalizedCategory(catObj).name
     : product.categoryName;
 
-  const editionObj =
-    EDITION_OPTIONS.find((e) => e.id === selectedEdition) ?? EDITION_OPTIONS[0];
-  const effectivePrice = product.price + editionObj.delta;
+  const configuredBasePrice =
+    product.price + (activeVariation?.priceDelta ?? 0);
+  const effectiveUnitPrice = computeUnitPrice(
+    product.price,
+    activeVariation?.priceDelta ?? 0,
+    0,
+    quantity
+  );
+  const lineSubtotal = effectiveUnitPrice * quantity;
+  const activeTierRate = getWholesaleDiscountRate(quantity);
+  const variationInStock = activeVariation?.inStock ?? product.inStock;
+  const variationStockCount = activeVariation?.stockCount ?? product.stockCount;
+
+  useEffect(() => {
+    if (quantity > variationStockCount && variationStockCount > 0) {
+      setQuantity(variationStockCount);
+    }
+  }, [quantity, variationStockCount]);
 
   const relatedProducts = useMemo(() => {
     return PRODUCTS.filter(
@@ -115,13 +143,35 @@ export function ProductDetailsClient({ product }: { product: Product }) {
   }, [recentlyViewed, product.id]);
 
   const handleAddToCart = () => {
-    addToCart(product.id, quantity);
-    setAdded(true);
-    setTimeout(() => setAdded(false), 1400);
+    if (!variationInStock || isAdding || added) return;
+    setIsAdding(true);
+    setTimeout(() => {
+      addToCart(product.id, quantity, {
+        colorId: activeVariation?.id,
+        colorName: activeVariation?.name,
+        unitPrice: effectiveUnitPrice,
+        maxStock: variationStockCount,
+      });
+      showToast(
+        language === "ar"
+          ? "تمت إضافة المنتج إلى السلة بنجاح!"
+          : "Product added to cart successfully!"
+      );
+      setIsAdding(false);
+      setAdded(true);
+      setTimeout(() => setAdded(false), 1500);
+    }, 200);
   };
 
   const handleBuyNow = () => {
-    addToCart(product.id, quantity);
+    if (!variationInStock || isBuyingNow) return;
+    setIsBuyingNow(true);
+    addToCart(product.id, quantity, {
+      colorId: activeVariation?.id,
+      colorName: activeVariation?.name,
+      unitPrice: effectiveUnitPrice,
+      maxStock: variationStockCount,
+    });
     router.push("/checkout");
   };
 
@@ -165,12 +215,13 @@ export function ProductDetailsClient({ product }: { product: Product }) {
 
       {/* ALIBABA-INSPIRED TWO-COLUMN PRODUCT SHOWCASE */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 mb-14 items-start">
-        {/* LEFT COLUMN: 4-MODE MULTIMEDIA GALLERY */}
+        {/* LEFT COLUMN: 4-MODE MULTIMEDIA GALLERY (UNCHANGED) */}
         <ProductMediaGallery
           product={product}
           localizedName={loc.name}
           discount={discount}
           saveLabel={t.savePercent.replace("{percent}", String(discount))}
+          selectedVariantImage={activeVariation?.image}
         />
 
         {/* RIGHT COLUMN: ALIBABA-STYLE CONVERSION BUY BOX */}
@@ -178,7 +229,7 @@ export function ProductDetailsClient({ product }: { product: Product }) {
           initial={prefersReduced ? false : { opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.4 }}
-          className="lg:col-span-6 flex flex-col text-start space-y-6"
+          className="lg:col-span-6 flex flex-col text-start space-y-5"
         >
           {/* Brand + Stock + Rating */}
           <div className="space-y-3">
@@ -191,11 +242,11 @@ export function ProductDetailsClient({ product }: { product: Product }) {
               </span>
               <span
                 className={`small-text font-medium ${
-                  product.inStock ? "text-secondary/75" : "text-primary"
+                  variationInStock ? "text-secondary/75" : "text-primary"
                 }`}
               >
-                {product.inStock
-                  ? `${t.inStock} (${product.stockCount} ${t.available})`
+                {variationInStock
+                  ? `${t.inStock} (${variationStockCount} ${t.available})`
                   : t.currentlyOutOfStock}
               </span>
             </div>
@@ -227,25 +278,37 @@ export function ProductDetailsClient({ product }: { product: Product }) {
               </button>
               <span className="text-border">|</span>
               <span className="small-text text-secondary/65">
-                SKU: {product.id.toUpperCase()}
+                SKU: {activeVariation?.sku ?? product.id.toUpperCase()}
               </span>
             </div>
           </div>
 
-          {/* Price Highlight Box + Alibaba-Style Volume Tiers */}
+          {/* Price Highlight Box + Dynamic Wholesale Tiers */}
           <div className="rounded-2xl border border-border bg-surface p-5 space-y-3">
-            <div className="flex flex-wrap items-baseline gap-3">
-              <span className="heading-card text-secondary">
-                {formatLocalizedPrice(effectivePrice)}
-              </span>
-              {product.originalPrice && product.originalPrice > product.price && (
-                <span className="body-text text-secondary/45 line-through">
-                  {formatLocalizedPrice(product.originalPrice + editionObj.delta)}
+            <div className="flex flex-wrap items-baseline justify-between gap-3">
+              <div className="flex flex-wrap items-baseline gap-3">
+                <span className="heading-card text-secondary">
+                  {formatLocalizedPrice(effectiveUnitPrice)}
                 </span>
-              )}
-              {discount > 0 && (
-                <span className="label-text rounded-full bg-accent px-2.5 py-1 text-primary border border-primary/20">
-                  -{discount}%
+                {product.originalPrice &&
+                  product.originalPrice > product.price && (
+                    <span className="body-text text-secondary/45 line-through">
+                      {formatLocalizedPrice(
+                        product.originalPrice +
+                          (activeVariation?.priceDelta ?? 0)
+                      )}
+                    </span>
+                  )}
+                {discount > 0 && (
+                  <span className="label-text rounded-full bg-accent px-2.5 py-1 text-primary border border-primary/20">
+                    -{discount}%
+                  </span>
+                )}
+              </div>
+
+              {quantity > 1 && (
+                <span className="small-text font-semibold text-primary">
+                  {t.subtotal}: {formatLocalizedPrice(lineSubtotal)}
                 </span>
               )}
             </div>
@@ -254,25 +317,36 @@ export function ProductDetailsClient({ product }: { product: Product }) {
               {[
                 {
                   qty: language === "ar" ? "١ – ٤ قطع" : "1 – 4 units",
-                  price: effectivePrice,
+                  price: configuredBasePrice,
+                  active: activeTierRate === 0,
                 },
                 {
                   qty: language === "ar" ? "٥ – ١٩ قطعة" : "5 – 19 units",
-                  price: effectivePrice * 0.95,
+                  price: Number((configuredBasePrice * 0.95).toFixed(3)),
+                  active: activeTierRate === 0.05,
                 },
                 {
                   qty: language === "ar" ? "٢٠+ قطعة" : "20+ units",
-                  price: effectivePrice * 0.9,
+                  price: Number((configuredBasePrice * 0.9).toFixed(3)),
+                  active: activeTierRate === 0.1,
                 },
               ].map((tier) => (
                 <div
                   key={tier.qty}
-                  className="rounded-xl bg-background border border-border/70 px-3 py-2"
+                  className={`rounded-xl border px-3 py-2 transition-colors ${
+                    tier.active
+                      ? "border-primary bg-accent"
+                      : "border-border/70 bg-background"
+                  }`}
                 >
-                  <p className="small-text font-semibold text-secondary">
+                  <p
+                    className={`small-text font-semibold ${
+                      tier.active ? "text-primary" : "text-secondary"
+                    }`}
+                  >
                     {formatLocalizedPrice(tier.price)}
                   </p>
-                  <p className="small-text text-secondary/60">{tier.qty}</p>
+                  <p className="small-text text-secondary/65">{tier.qty}</p>
                 </div>
               ))}
             </div>
@@ -287,83 +361,52 @@ export function ProductDetailsClient({ product }: { product: Product }) {
           {/* Short Description */}
           <p className="body-text text-secondary/80">{loc.shortDescription}</p>
 
-          {/* Color Variation Selector */}
+          {/* Interactive Color / Finish Variation Selector */}
           <div className="space-y-2.5">
             <div className="flex items-center justify-between">
               <span className="label-text text-secondary">
                 {language === "ar" ? "اللون" : "Finish / Color"}:{" "}
                 <strong className="text-primary">
-                  {COLOR_OPTIONS.find((c) => c.id === selectedColor)?.label}
+                  {activeVariation?.name}
                 </strong>
               </span>
             </div>
             <div className="flex flex-wrap gap-2.5">
-              {COLOR_OPTIONS.map((color) => {
+              {colorVariations.map((color) => {
                 const active = selectedColor === color.id;
                 return (
-                  <button
+                  <motion.button
                     key={color.id}
+                    whileTap={prefersReduced ? undefined : { scale: 0.97 }}
                     type="button"
                     onClick={() => setSelectedColor(color.id)}
-                    className={`flex items-center gap-2 rounded-xl border px-3.5 py-2 small-text font-medium transition-all cursor-pointer ${
+                    className={`relative flex items-center gap-2 rounded-xl border px-3.5 py-2 small-text font-medium transition-colors cursor-pointer ${
                       active
                         ? "border-primary bg-accent text-secondary"
                         : "border-border bg-background text-secondary/75 hover:border-secondary"
-                    }`}
+                    } ${!color.inStock ? "opacity-55" : ""}`}
                   >
                     <span
                       className="h-4 w-4 rounded-full border border-border shrink-0"
                       style={{ backgroundColor: color.hex }}
                     />
-                    <span>{color.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Edition / Protection Selector */}
-          <div className="space-y-2.5">
-            <span className="label-text block text-secondary">
-              {language === "ar" ? "خيار الضمان والباقة" : "Package Option"}
-            </span>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              {EDITION_OPTIONS.map((opt) => {
-                const active = selectedEdition === opt.id;
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => setSelectedEdition(opt.id)}
-                    className={`flex items-center justify-between rounded-xl border p-3.5 text-start transition-all cursor-pointer ${
-                      active
-                        ? "border-primary bg-accent text-secondary"
-                        : "border-border bg-background text-secondary/80 hover:border-secondary"
-                    }`}
-                  >
-                    <span className="small-text font-medium">{opt.label}</span>
-                    <span className="small-text font-semibold text-primary">
-                      {opt.delta === 0
-                        ? language === "ar"
-                          ? "قياسي"
-                          : "Included"
-                        : `+${formatLocalizedPrice(opt.delta)}`}
-                    </span>
-                  </button>
+                    <span>{color.name}</span>
+                  </motion.button>
                 );
               })}
             </div>
           </div>
 
           {/* Quantity + Add to Cart + Buy Now + Wishlist */}
-          <div className="space-y-3 pt-2">
+          <div className="space-y-3 pt-1">
             <div className="flex flex-wrap items-center gap-3">
               <div className="flex items-center rounded-xl border border-border bg-surface">
                 <button
                   type="button"
                   onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                  disabled={!variationInStock || quantity <= 1}
                   aria-label="Decrease quantity"
-                  className="p-3 text-secondary hover:text-primary cursor-pointer"
+                  className="p-3 text-secondary hover:text-primary disabled:opacity-40 cursor-pointer"
                 >
                   <Minus className="h-4 w-4" />
                 </button>
@@ -373,25 +416,37 @@ export function ProductDetailsClient({ product }: { product: Product }) {
                 <button
                   type="button"
                   onClick={() =>
-                    setQuantity((q) => Math.min(product.stockCount, q + 1))
+                    setQuantity((q) => Math.min(variationStockCount, q + 1))
                   }
+                  disabled={!variationInStock || quantity >= variationStockCount}
                   aria-label="Increase quantity"
-                  className="p-3 text-secondary hover:text-primary cursor-pointer"
+                  className="p-3 text-secondary hover:text-primary disabled:opacity-40 cursor-pointer"
                 >
                   <Plus className="h-4 w-4" />
                 </button>
               </div>
 
               <motion.button
-                whileTap={prefersReduced ? undefined : { scale: 0.98 }}
+                whileHover={
+                  prefersReduced || !variationInStock
+                    ? undefined
+                    : { scale: 1.01 }
+                }
+                whileTap={
+                  prefersReduced || !variationInStock
+                    ? undefined
+                    : { scale: 0.98 }
+                }
                 type="button"
                 onClick={handleAddToCart}
-                disabled={!product.inStock}
+                disabled={!variationInStock || isAdding}
                 className={`btn-primary flex-1 min-w-[160px] ${
                   added ? "bg-secondary border-secondary" : ""
                 }`}
               >
-                {added ? (
+                {isAdding ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : added ? (
                   <>
                     <Check className="h-4 w-4" />
                     <span>{t.addedToCart}</span>
@@ -399,7 +454,9 @@ export function ProductDetailsClient({ product }: { product: Product }) {
                 ) : (
                   <>
                     <ShoppingBag className="h-4 w-4" />
-                    <span>{t.addToCart}</span>
+                    <span>
+                      {variationInStock ? t.addToCart : t.outOfStock}
+                    </span>
                   </>
                 )}
               </motion.button>
@@ -421,10 +478,14 @@ export function ProductDetailsClient({ product }: { product: Product }) {
             </div>
 
             <motion.button
-              whileTap={prefersReduced ? undefined : { scale: 0.99 }}
+              whileTap={
+                prefersReduced || !variationInStock
+                  ? undefined
+                  : { scale: 0.99 }
+              }
               type="button"
               onClick={handleBuyNow}
-              disabled={!product.inStock}
+              disabled={!variationInStock || isBuyingNow}
               className="btn-secondary w-full"
             >
               <Zap className="h-4 w-4 text-primary" />
@@ -434,10 +495,10 @@ export function ProductDetailsClient({ product }: { product: Product }) {
             </motion.button>
           </div>
 
-          {/* Delivery & Buyer Protection Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-2xl bg-surface border border-border p-4">
-            <div className="flex items-start gap-3">
-              <Truck className="h-5 w-5 text-primary shrink-0 mt-0.5" />
+          {/* Trust & Delivery Highlights */}
+          <div className="grid grid-cols-2 gap-3 rounded-2xl bg-surface border border-border p-4">
+            <div className="flex items-start gap-2.5">
+              <Truck className="h-4 w-4 text-primary shrink-0 mt-0.5" />
               <div>
                 <p className="small-text font-semibold text-secondary">
                   {t.fastOmanDelivery}
@@ -445,14 +506,40 @@ export function ProductDetailsClient({ product }: { product: Product }) {
                 <p className="small-text text-secondary/65">{t.freeOver50}</p>
               </div>
             </div>
-            <div className="flex items-start gap-3">
-              <ShieldCheck className="h-5 w-5 text-primary shrink-0 mt-0.5" />
+            <div className="flex items-start gap-2.5">
+              <ShieldCheck className="h-4 w-4 text-primary shrink-0 mt-0.5" />
               <div>
                 <p className="small-text font-semibold text-secondary">
                   {t.officialWarranty}
                 </p>
                 <p className="small-text text-secondary/65">
                   {t.genuineHardware}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-start gap-2.5">
+              <Lock className="h-4 w-4 text-primary shrink-0 mt-0.5" />
+              <div>
+                <p className="small-text font-semibold text-secondary">
+                  {language === "ar" ? "دفع آمن" : "Secure Checkout"}
+                </p>
+                <p className="small-text text-secondary/65">
+                  {language === "ar"
+                    ? "الدفع عند الاستلام أو إلكترونياً"
+                    : "COD & Gateway Protected"}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-start gap-2.5">
+              <Headphones className="h-4 w-4 text-primary shrink-0 mt-0.5" />
+              <div>
+                <p className="small-text font-semibold text-secondary">
+                  {language === "ar" ? "دعم عُمان" : "Oman Support"}
+                </p>
+                <p className="small-text text-secondary/65">
+                  <Link href="/contact" className="hover:text-primary underline">
+                    {t.contactSupport}
+                  </Link>
                 </p>
               </div>
             </div>

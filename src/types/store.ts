@@ -26,6 +26,17 @@ export interface ProductReview {
   verified: boolean;
 }
 
+export interface ProductColorVariation {
+  id: string;
+  name: string;
+  hex: string;
+  sku: string;
+  priceDelta: number;
+  stockCount: number;
+  inStock: boolean;
+  image: string;
+}
+
 export interface Product {
   id: string;
   slug: string;
@@ -48,6 +59,7 @@ export interface Product {
   description: string;
   specs: Record<string, string>;
   reviews: ProductReview[];
+  colorVariations?: ProductColorVariation[];
   model3dUrl?: string;
   videoUrl?: string;
   spinImages?: string[];
@@ -56,6 +68,11 @@ export interface Product {
 export interface CartItem {
   productId: string;
   quantity: number;
+  colorId?: string;
+  colorName?: string;
+  editionId?: string;
+  editionName?: string;
+  unitPrice?: number;
 }
 
 export interface OrderItem {
