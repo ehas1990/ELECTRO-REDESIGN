@@ -1,0 +1,440 @@
+@import "tailwindcss";
+
+/* ==========================================================================
+   ELECTRO 2026 GLOBAL DESIGN SYSTEM
+   Strict 6-Color Palette & Centralized Typography (NeueMontreal + Inter)
+   ========================================================================== */
+
+@font-face {
+  font-family: "NeueMontreal";
+  src: url("/fonts/NeueMontreal-Regular.otf") format("opentype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "NeueMontreal";
+  src: url("/fonts/NeueMontreal-Medium.otf") format("opentype");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "NeueMontreal";
+  src: url("/fonts/NeueMontreal-Bold.otf") format("opentype");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  /* Approved 6-Color Palette */
+  --color-primary: #F75A13;
+  --color-secondary: #171717;
+  --color-background: #FAFAF8;
+  --color-surface: #F1F2F3;
+  --color-accent: #FFF0E8;
+  --color-border: #E5E7EB;
+
+  /* Opacity Variations of Approved Colors */
+  --color-primary-hover: rgba(247, 90, 19, 0.9);
+  --color-primary-soft: rgba(247, 90, 19, 0.12);
+  --color-secondary-muted: rgba(23, 23, 23, 0.68);
+  --color-secondary-subtle: rgba(23, 23, 23, 0.45);
+  --color-secondary-hover: rgba(23, 23, 23, 0.9);
+  --color-background-translucent: rgba(250, 250, 248, 0.92);
+
+  /* Typography Families */
+  --font-heading: "NeueMontreal", sans-serif;
+  --font-display: var(--font-heading);
+  --font-body: var(--font-inter), "Inter", sans-serif;
+}
+
+html[lang="ar"] {
+  --font-heading: var(--font-arabic), sans-serif;
+  --font-display: var(--font-heading);
+  --font-body: var(--font-arabic), sans-serif;
+}
+
+:root {
+
+  /* Spacing & Layout Tokens */
+  --container-max: 1360px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+  --radius-pill: 9999px;
+
+  /* Subtle Shadows using Secondary Charcoal opacity */
+  --shadow-card: 0 1px 2px rgba(23, 23, 23, 0.04);
+  --shadow-card-hover: 0 12px 28px -8px rgba(23, 23, 23, 0.08);
+  --shadow-dropdown: 0 16px 40px -12px rgba(23, 23, 23, 0.12);
+}
+
+@theme inline {
+  --color-primary: var(--color-primary);
+  --color-secondary: var(--color-secondary);
+  --color-background: var(--color-background);
+  --color-surface: var(--color-surface);
+  --color-accent: var(--color-accent);
+  --color-border: var(--color-border);
+
+  --font-sans: var(--font-body);
+  --font-display: var(--font-display);
+}
+
+/* Base Document Rules */
+html {
+  scroll-behavior: smooth;
+  background-color: var(--color-background);
+  color: var(--color-secondary);
+}
+
+body {
+  background-color: var(--color-background);
+  color: var(--color-secondary);
+  font-family: var(--font-body);
+  font-weight: 400;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--font-heading);
+  font-weight: 600;
+}
+
+nav, button, .navigation {
+  font-family: var(--font-body);
+}
+
+.price {
+  font-family: var(--font-heading);
+  font-weight: 600;
+}
+
+/* ==========================================================================
+   CENTRALIZED RESPONSIVE TYPOGRAPHY CLASSES
+   Breakpoints:
+   - Mobile: 320px - 767px (base)
+   - Tablet: 768px - 1023px (md)
+   - Laptop: 1024px - 1439px (lg)
+   - Desktop: 1440px+ (2xl / min-width: 1440px)
+   ========================================================================== */
+
+.heading-hero {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 36px;
+  line-height: 1.08;
+  letter-spacing: -0.025em;
+  color: var(--color-secondary);
+}
+
+.heading-section {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 28px;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: var(--color-secondary);
+}
+
+.heading-card {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 22px;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+  color: var(--color-secondary);
+}
+
+.heading-sub {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 18px;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  color: var(--color-secondary);
+}
+
+.product-title {
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: 15px;
+  line-height: 1.35;
+  color: var(--color-secondary);
+}
+
+.price-text {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 16px;
+  line-height: 1.2;
+  color: var(--color-secondary);
+}
+
+.body-text {
+  font-family: var(--font-body);
+  font-weight: 400;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--color-secondary);
+}
+
+.small-text {
+  font-family: var(--font-body);
+  font-weight: 400;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.label-text {
+  font-family: var(--font-body);
+  font-weight: 500;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.button-text {
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: 14px;
+  line-height: 1;
+}
+
+.nav-text {
+  font-family: var(--font-body);
+  font-weight: 500;
+  font-size: 14px;
+  line-height: 1.2;
+}
+
+/* Tablet (768px - 1023px) */
+@media (min-width: 768px) {
+  .heading-hero { font-size: 44px; }
+  .heading-section { font-size: 34px; }
+  .heading-card { font-size: 24px; }
+  .heading-sub { font-size: 20px; }
+  .product-title { font-size: 16px; }
+  .price-text { font-size: 17px; }
+  .body-text { font-size: 15px; }
+  .small-text, .label-text { font-size: 13px; }
+  .button-text { font-size: 14px; }
+}
+
+/* Laptop (1024px - 1439px) */
+@media (min-width: 1024px) {
+  .heading-hero { font-size: 56px; }
+  .heading-section { font-size: 40px; }
+  .heading-card { font-size: 26px; }
+  .heading-sub { font-size: 20px; }
+  .product-title { font-size: 17px; }
+  .price-text { font-size: 18px; }
+  .body-text { font-size: 16px; }
+  .small-text, .label-text { font-size: 14px; }
+  .button-text { font-size: 15px; }
+}
+
+/* Desktop (1440px and above) */
+@media (min-width: 1440px) {
+  .heading-hero { font-size: 64px; }
+  .heading-section { font-size: 44px; }
+  .heading-card { font-size: 28px; }
+  .heading-sub { font-size: 22px; }
+  .product-title { font-size: 18px; }
+  .price-text { font-size: 18px; }
+  .body-text { font-size: 16px; }
+  .small-text, .label-text { font-size: 14px; }
+  .button-text { font-size: 15px; }
+}
+
+/* ==========================================================================
+   CENTRALIZED LAYOUT & COMPONENT TOKENS
+   ========================================================================== */
+
+.container-electro {
+  width: 100%;
+  max-width: var(--container-max);
+  margin-left: auto;
+  margin-right: auto;
+  padding-left: 16px;
+  padding-right: 16px;
+}
+
+@media (min-width: 768px) {
+  .container-electro {
+    padding-left: 24px;
+    padding-right: 24px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .container-electro {
+    padding-left: 32px;
+    padding-right: 32px;
+  }
+}
+
+.section-spacing {
+  padding-top: 48px;
+  padding-bottom: 48px;
+}
+
+@media (min-width: 768px) {
+  .section-spacing {
+    padding-top: 64px;
+    padding-bottom: 64px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .section-spacing {
+    padding-top: 80px;
+    padding-bottom: 80px;
+  }
+}
+
+/* Unified Buttons */
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background-color: var(--color-primary);
+  color: var(--color-background);
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius-md);
+  padding: 13px 24px;
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 0.2s ease, transform 0.15s ease, opacity 0.2s ease;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background-color: var(--color-primary-hover);
+}
+
+.btn-primary:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.btn-primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background-color: var(--color-secondary);
+  color: var(--color-background);
+  border: 1px solid var(--color-secondary);
+  border-radius: var(--radius-md);
+  padding: 13px 24px;
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 0.2s ease, transform 0.15s ease;
+}
+
+.btn-secondary:hover:not(:disabled) {
+  background-color: var(--color-secondary-hover);
+}
+
+.btn-outline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background-color: transparent;
+  color: var(--color-secondary);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 13px 24px;
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  transition: border-color 0.2s ease, background-color 0.2s ease, color 0.2s ease;
+}
+
+.btn-outline:hover:not(:disabled) {
+  border-color: var(--color-secondary);
+  background-color: var(--color-surface);
+}
+
+@media (min-width: 1024px) {
+  .btn-primary,
+  .btn-secondary,
+  .btn-outline {
+    font-size: 15px;
+  }
+}
+
+/* Unified Inputs */
+.input-field {
+  width: 100%;
+  background-color: var(--color-background);
+  color: var(--color-secondary);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  font-family: var(--font-body);
+  font-weight: 400;
+  font-size: 14px;
+  line-height: 1.5;
+  outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.input-field::placeholder {
+  color: var(--color-secondary-subtle);
+}
+
+.input-field:focus {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px var(--color-primary-soft);
+}
+
+/* Unified Cards */
+.card-surface {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.product-card {
+  background-color: var(--color-background);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+  transition: border-color 0.25s ease, box-shadow 0.25s ease, transform 0.25s ease;
+}
+
+.product-card:hover {
+  border-color: rgba(23, 23, 23, 0.2);
+  box-shadow: var(--shadow-card-hover);
+}
+
+/* Respect Reduced Motion */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
