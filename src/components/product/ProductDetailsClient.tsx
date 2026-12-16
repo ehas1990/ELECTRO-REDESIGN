@@ -36,6 +36,7 @@ import { useStore } from "@/context/StoreContext";
 import { useLanguage } from "@/context/LanguageContext";
 import { ProductCard } from "@/components/product/ProductCard";
 import { ProductMediaGallery } from "@/components/product/ProductMediaGallery";
+import { StickyBottomMiniCart } from "@/components/product/StickyBottomMiniCart";
 import {
   computeUnitPrice,
   getProductColorVariations,
@@ -48,7 +49,9 @@ export function ProductDetailsClient({ product }: { product: Product }) {
   const router = useRouter();
   const prefersReduced = useReducedMotion();
   const {
+    cart,
     addToCart,
+    updateCartQuantity,
     toggleWishlist,
     isWishlisted,
     recordProductView,
@@ -142,6 +145,25 @@ export function ProductDetailsClient({ product }: { product: Product }) {
       .slice(0, 4);
   }, [recentlyViewed, product.id]);
 
+  const [miniCartOpen, setMiniCartOpen] = useState(false);
+  const [miniCartColorId, setMiniCartColorId] = useState<string | undefined>(
+    undefined
+  );
+
+  const miniCartItem = useMemo(
+    () =>
+      cart.find(
+        (item) =>
+          item.productId === product.id && item.colorId === miniCartColorId
+      ),
+    [cart, product.id, miniCartColorId]
+  );
+
+  const miniCartVariation = useMemo(
+    () => colorVariations.find((v) => v.id === miniCartColorId),
+    [colorVariations, miniCartColorId]
+  );
+
   const handleAddToCart = () => {
     if (!variationInStock || isAdding || added) return;
     setIsAdding(true);
@@ -152,6 +174,8 @@ export function ProductDetailsClient({ product }: { product: Product }) {
         unitPrice: effectiveUnitPrice,
         maxStock: variationStockCount,
       });
+      setMiniCartColorId(activeVariation?.id);
+      setMiniCartOpen(true);
       showToast(
         language === "ar"
           ? "تمت إضافة المنتج إلى السلة بنجاح!"
@@ -846,6 +870,22 @@ export function ProductDetailsClient({ product }: { product: Product }) {
           </div>
         </section>
       )}
+
+      {/* Single Product Page Sticky Bottom Mini Cart */}
+      <StickyBottomMiniCart
+        isOpen={miniCartOpen}
+        onClose={() => setMiniCartOpen(false)}
+        product={product}
+        localizedName={loc.name}
+        cartItem={miniCartItem}
+        thumbnailUrl={miniCartVariation?.image ?? product.image}
+        unitPrice={miniCartItem?.unitPrice ?? effectiveUnitPrice}
+        maxStock={miniCartVariation?.stockCount ?? product.stockCount}
+        onUpdateQuantity={(nextQty) => {
+          updateCartQuantity(product.id, nextQty, miniCartColorId);
+          if (nextQty <= 0) setMiniCartOpen(false);
+        }}
+      />
     </div>
   );
 }

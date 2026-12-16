@@ -307,12 +307,6 @@ export function Header() {
           >
             {t.bestSellers}
           </Link>
-          <Link
-            href="/about"
-            className="nav-text text-secondary hover:text-primary transition-colors"
-          >
-            {t.about}
-          </Link>
         </nav>
 
         {/* Desktop Search + Actions (Mobile Order: Search | User | Wishlist | Cart | Hamburger) */}
@@ -518,7 +512,6 @@ export function Header() {
                         { label: t.newArrivals, href: "/shop?filter=new" },
                         { label: t.bestSellers, href: "/shop?filter=bestseller" },
                         { label: t.trackOrder, href: "/track-order" },
-                        { label: t.aboutUs, href: "/about" },
                         { label: t.contactUs, href: "/contact" },
                         { label: t.faq, href: "/faq" },
                       ].map((link) => (
