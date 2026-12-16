@@ -42,6 +42,24 @@ export function Header() {
   const [searchQuery, setSearchQuery] = useState("");
   const [searchFocused, setSearchFocused] = useState(false);
   const searchRef = useRef<HTMLDivElement>(null);
+  const megaRef = useRef<HTMLDivElement>(null);
+  const megaPanelRef = useRef<HTMLDivElement>(null);
+  const megaCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const openMegaMenu = () => {
+    if (megaCloseTimerRef.current) {
+      clearTimeout(megaCloseTimerRef.current);
+      megaCloseTimerRef.current = null;
+    }
+    setMegaOpen(true);
+  };
+
+  const scheduleCloseMegaMenu = () => {
+    if (megaCloseTimerRef.current) clearTimeout(megaCloseTimerRef.current);
+    megaCloseTimerRef.current = setTimeout(() => {
+      setMegaOpen(false);
+    }, 120);
+  };
 
   useEffect(() => {
     setMounted(true);
@@ -81,9 +99,25 @@ export function Header() {
       if (searchRef.current && !searchRef.current.contains(e.target as Node)) {
         setSearchFocused(false);
       }
+      const clickedInTrigger =
+        megaRef.current && megaRef.current.contains(e.target as Node);
+      const clickedInPanel =
+        megaPanelRef.current && megaPanelRef.current.contains(e.target as Node);
+      if (!clickedInTrigger && !clickedInPanel) {
+        setMegaOpen(false);
+      }
+    }
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        setMegaOpen(false);
+      }
     }
     document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      window.removeEventListener("keydown", handleKeyDown);
+    };
   }, []);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
@@ -220,13 +254,14 @@ export function Header() {
           </Link>
 
           <div
+            ref={megaRef}
             className="relative"
-            onMouseEnter={() => setMegaOpen(true)}
-            onMouseLeave={() => setMegaOpen(false)}
+            onMouseEnter={openMegaMenu}
+            onMouseLeave={scheduleCloseMegaMenu}
           >
             <button
               type="button"
-              onClick={() => setMegaOpen((o) => !o)}
+              onClick={() => (megaOpen ? setMegaOpen(false) : openMegaMenu())}
               aria-expanded={megaOpen}
               className="nav-text flex items-center gap-1 text-secondary hover:text-primary transition-colors py-2 cursor-pointer"
             >
@@ -237,62 +272,6 @@ export function Header() {
                 }`}
               />
             </button>
-
-            <AnimatePresence>
-              {megaOpen && (
-                <motion.div
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: 8 }}
-                  transition={{ duration: 0.18 }}
-                  className="absolute start-1/2 -translate-x-1/2 rtl:translate-x-1/2 top-full pt-2 w-[720px]"
-                >
-                  <div className="rounded-2xl border border-border bg-background p-6 shadow-xl">
-                    <div className="flex items-center justify-between mb-4 pb-3 border-b border-border">
-                      <span className="heading-sub">{t.browseCategories}</span>
-                      <Link
-                        href="/shop"
-                        onClick={() => setMegaOpen(false)}
-                        className="small-text font-medium text-primary hover:underline flex items-center gap-1"
-                      >
-                        <span>{t.viewAllProducts}</span>
-                        <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" />
-                      </Link>
-                    </div>
-                    <div className="grid grid-cols-2 gap-3">
-                      {CATEGORIES.map((cat) => {
-                        const locCat = getLocalizedCategory(cat);
-                        return (
-                          <Link
-                            key={cat.slug}
-                            href={`/category/${cat.slug}`}
-                            onClick={() => setMegaOpen(false)}
-                            className="flex items-center gap-3.5 rounded-xl p-2.5 hover:bg-accent transition-colors group text-start"
-                          >
-                            <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-surface border border-border">
-                              <Image
-                                src={cat.image}
-                                alt={locCat.name}
-                                fill
-                                className="object-cover"
-                              />
-                            </div>
-                            <div>
-                              <div className="nav-text text-secondary group-hover:text-primary transition-colors">
-                                {locCat.name}
-                              </div>
-                              <div className="small-text text-secondary/60 line-clamp-1">
-                                {locCat.description}
-                              </div>
-                            </div>
-                          </Link>
-                        );
-                      })}
-                    </div>
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
           </div>
 
           <Link
@@ -437,6 +416,70 @@ export function Header() {
         </div>
       </div>
 
+      {/* Centered Viewport-Aware Apple-Inspired Mega Menu */}
+      <AnimatePresence>
+        {megaOpen && (
+          <motion.div
+            ref={megaPanelRef}
+            onMouseEnter={openMegaMenu}
+            onMouseLeave={scheduleCloseMegaMenu}
+            initial={{ opacity: 0, y: 10, scale: 0.99 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 8, scale: 0.99 }}
+            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+            className="electro-mega-menu absolute inset-x-0 top-full z-50 flex justify-center px-3 sm:px-6 pt-2 pointer-events-none"
+          >
+            <div className="pointer-events-auto w-full max-w-[980px] rounded-2xl border border-border bg-background/98 backdrop-blur-md p-5 sm:p-6 lg:p-8 shadow-[0_24px_60px_rgba(23,23,23,0.12)] flex flex-col max-h-[calc(100dvh-130px)] overflow-hidden">
+              <div className="flex items-center justify-between mb-4 sm:mb-5 pb-3.5 border-b border-border shrink-0">
+                <span className="heading-sub text-secondary">
+                  {t.browseCategories}
+                </span>
+                <Link
+                  href="/shop"
+                  onClick={() => setMegaOpen(false)}
+                  className="small-text font-medium text-primary hover:underline flex items-center gap-1 shrink-0"
+                >
+                  <span>{t.viewAllProducts}</span>
+                  <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" />
+                </Link>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-3.5 overflow-y-auto overscroll-contain flex-1 min-h-0 pe-1">
+                {CATEGORIES.map((cat) => {
+                  const locCat = getLocalizedCategory(cat);
+                  return (
+                    <Link
+                      key={cat.slug}
+                      href={`/category/${cat.slug}`}
+                      onClick={() => setMegaOpen(false)}
+                      className="flex items-center gap-3.5 sm:gap-4 rounded-2xl p-2.5 sm:p-3 hover:bg-accent/70 transition-all duration-200 group text-start"
+                    >
+                      <div className="relative h-12 w-12 sm:h-14 sm:w-14 shrink-0 overflow-hidden rounded-xl bg-surface border border-border">
+                        <Image
+                          src={cat.image}
+                          alt={locCat.name}
+                          fill
+                          sizes="56px"
+                          className="object-cover transition-transform duration-300 group-hover:scale-105"
+                        />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="nav-text font-semibold text-secondary group-hover:text-primary transition-colors truncate">
+                          {locCat.name}
+                        </div>
+                        <div className="small-text text-secondary/65 line-clamp-2 mt-0.5 leading-snug">
+                          {locCat.description}
+                        </div>
+                      </div>
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* Mobile Search Bar */}
       <AnimatePresence>
         {mobileSearchOpen && (
@@ -549,9 +592,18 @@ export function Header() {
                                 key={cat.slug}
                                 href={`/category/${cat.slug}`}
                                 onClick={() => setMobileMenuOpen(false)}
-                                className="block rounded-xl px-3 py-2.5 small-text font-medium text-secondary hover:bg-surface transition-colors text-start"
+                                className="flex items-center gap-3 rounded-xl px-3 py-2 small-text font-medium text-secondary hover:bg-accent/70 hover:text-primary transition-colors text-start"
                               >
-                                {locCat.name}
+                                <div className="relative h-9 w-9 shrink-0 overflow-hidden rounded-lg bg-surface border border-border">
+                                  <Image
+                                    src={cat.image}
+                                    alt={locCat.name}
+                                    fill
+                                    sizes="36px"
+                                    className="object-cover"
+                                  />
+                                </div>
+                                <span className="truncate">{locCat.name}</span>
                               </Link>
                             );
                           })}

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import Image from "next/image";
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
@@ -37,11 +38,16 @@ export function StickyBottomMiniCart({
   const prefersReduced = useReducedMotion();
   const isAr = language === "ar";
 
+  const [mounted, setMounted] = useState(false);
   const rowRef = useRef<HTMLDivElement>(null);
   const [canScrollPrev, setCanScrollPrev] = useState(false);
   const [canScrollNext, setCanScrollNext] = useState(false);
 
-  const showBar = isOpen && cart.length > 0;
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  const showBar = mounted && isOpen && cart.length > 0;
 
   const updateScrollButtons = useCallback(() => {
     const el = rowRef.current;
@@ -59,9 +65,12 @@ export function StickyBottomMiniCart({
 
   useEffect(() => {
     if (!showBar) return;
-    updateScrollButtons();
+    const raf = requestAnimationFrame(updateScrollButtons);
     window.addEventListener("resize", updateScrollButtons);
-    return () => window.removeEventListener("resize", updateScrollButtons);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("resize", updateScrollButtons);
+    };
   }, [showBar, cart.length, updateScrollButtons]);
 
   const slideRow = (direction: "prev" | "next") => {
@@ -75,31 +84,34 @@ export function StickyBottomMiniCart({
     });
   };
 
-  return (
+  if (!mounted) return null;
+
+  return createPortal(
     <AnimatePresence>
       {showBar && (
         <motion.div
+          key="sticky-bottom-mini-cart"
           role="region"
           aria-live="polite"
           aria-label={isAr ? "ملخص السلة" : "Mini Cart Summary"}
           initial={
             prefersReduced
               ? { opacity: 0 }
-              : { opacity: 0, y: 32, scale: 0.98 }
+              : { opacity: 0, y: "100%" }
           }
-          animate={{ opacity: 1, y: 0, scale: 1 }}
+          animate={{ opacity: 1, y: 0 }}
           exit={
             prefersReduced
               ? { opacity: 0 }
-              : { opacity: 0, y: 28, scale: 0.98 }
+              : { opacity: 0, y: "100%" }
           }
           transition={{
-            duration: prefersReduced ? 0.01 : 0.25,
+            duration: prefersReduced ? 0.01 : 0.28,
             ease: [0.22, 1, 0.36, 1],
           }}
-          className="electro-mini-cart fixed inset-x-0 bottom-0 z-40 pointer-events-none px-3 sm:px-6 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+          className="electro-mini-cart fixed inset-x-0 bottom-0 z-[70] pointer-events-none px-0 sm:px-6 pb-0 sm:pb-[max(0.75rem,env(safe-area-inset-bottom))]"
         >
-          <div className="pointer-events-auto mx-auto max-w-5xl rounded-2xl border border-border bg-background/95 backdrop-blur-md shadow-2xl p-3 sm:px-5 sm:py-3.5 space-y-2.5">
+          <div className="pointer-events-auto mx-auto max-w-5xl rounded-t-2xl sm:rounded-2xl border border-border bg-background shadow-[0_-10px_35px_rgba(23,23,23,0.12)] p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-5 sm:py-3.5 space-y-2.5">
             {/* Compact Header Bar */}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
@@ -238,6 +250,7 @@ export function StickyBottomMiniCart({
           </div>
         </motion.div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   );
 }

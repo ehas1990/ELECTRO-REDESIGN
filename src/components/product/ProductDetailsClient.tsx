@@ -165,26 +165,19 @@ export function ProductDetailsClient({ product }: { product: Product }) {
   );
 
   const handleAddToCart = () => {
-    if (!variationInStock || isAdding || added) return;
+    if (!variationInStock || isAdding) return;
     setIsAdding(true);
-    setTimeout(() => {
-      addToCart(product.id, quantity, {
-        colorId: activeVariation?.id,
-        colorName: activeVariation?.name,
-        unitPrice: effectiveUnitPrice,
-        maxStock: variationStockCount,
-      });
-      setMiniCartColorId(activeVariation?.id);
-      setMiniCartOpen(true);
-      showToast(
-        language === "ar"
-          ? "تمت إضافة المنتج إلى السلة بنجاح!"
-          : "Product added to cart successfully!"
-      );
-      setIsAdding(false);
-      setAdded(true);
-      setTimeout(() => setAdded(false), 1500);
-    }, 200);
+    addToCart(product.id, quantity, {
+      colorId: activeVariation?.id,
+      colorName: activeVariation?.name,
+      unitPrice: effectiveUnitPrice,
+      maxStock: variationStockCount,
+    });
+    setMiniCartColorId(activeVariation?.id);
+    setMiniCartOpen(true);
+    setIsAdding(false);
+    setAdded(true);
+    setTimeout(() => setAdded(false), 1500);
   };
 
   const handleBuyNow = () => {
