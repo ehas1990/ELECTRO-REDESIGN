@@ -165,7 +165,7 @@ export function Product3DModelViewer({
     let disposed = false;
     let activeObject: THREE.Object3D | null = null;
 
-    // Build an interactive 360° 3D product display slab textured with the product's own image
+    // Build a frameless 360° floating product display textured with the product's own image
     const buildProductDisplay3D = () => {
       const texLoader = new THREE.TextureLoader();
       texLoader.setCrossOrigin("anonymous");
@@ -185,54 +185,35 @@ export function Product3DModelViewer({
               : 4 / 3;
           const cardH = 1.65;
           const cardW = cardH * Math.min(1.6, Math.max(0.75, aspect));
-          const depth = 0.12;
 
-          const frameMat = new THREE.MeshStandardMaterial({
-            color: 0x171717,
-            metalness: 0.55,
-            roughness: 0.35,
-          });
-          const accentMat = new THREE.MeshStandardMaterial({
-            color: 0xf75a13,
-            metalness: 0.35,
-            roughness: 0.3,
-          });
           const faceMat = new THREE.MeshStandardMaterial({
             map: texture,
             roughness: 0.25,
-            metalness: 0.05,
+            metalness: 0.04,
+            side: THREE.DoubleSide,
+            transparent: true,
+            alphaTest: 0.02,
           });
 
-          const group = new THREE.Group();
+          const productGeo = new THREE.PlaneGeometry(cardW, cardH);
+          const productMesh = new THREE.Mesh(productGeo, faceMat);
+          productMesh.castShadow = true;
+          productMesh.receiveShadow = false;
 
-          const bodyGeo = new THREE.BoxGeometry(cardW, cardH, depth);
-          const bodyMesh = new THREE.Mesh(bodyGeo, [
-            frameMat,
-            frameMat,
-            accentMat,
-            frameMat,
-            faceMat,
-            faceMat,
-          ]);
-          bodyMesh.castShadow = true;
-          bodyMesh.receiveShadow = true;
-          group.add(bodyMesh);
+          shadowPlane.position.y = -cardH / 2 - 0.12;
+          scene.add(productMesh);
+          activeObject = productMesh;
 
-          // Subtle pedestal base
-          const baseGeo = new THREE.CylinderGeometry(0.55, 0.65, 0.06, 48);
-          const baseMesh = new THREE.Mesh(baseGeo, frameMat);
-          baseMesh.position.y = -cardH / 2 - 0.14;
-          baseMesh.receiveShadow = true;
-          group.add(baseMesh);
+          const fovRad = (camera.fov * Math.PI) / 180;
+          const fitH = cardH / 2 / Math.tan(fovRad / 2);
+          const fitW =
+            cardW / 2 / (Math.tan(fovRad / 2) * (camera.aspect || 4 / 3));
+          const fitDist = Math.max(fitH, fitW) * 1.28;
 
-          shadowPlane.position.y = -cardH / 2 - 0.18;
-          scene.add(group);
-          activeObject = group;
-
-          defaultCameraPosRef.current.set(0, 0.2, 3.0);
+          defaultCameraPosRef.current.set(0, 0.08, fitDist);
           camera.position.copy(defaultCameraPosRef.current);
-          controls.minDistance = 1.6;
-          controls.maxDistance = 6.0;
+          controls.minDistance = fitDist * 0.5;
+          controls.maxDistance = fitDist * 2.6;
           controls.target.set(0, 0, 0);
           controls.update();
 

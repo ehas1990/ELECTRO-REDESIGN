@@ -7,7 +7,6 @@ import { ArrowRight } from "lucide-react";
 import { PRODUCTS } from "@/data/catalog";
 import { ProductCard } from "@/components/product/ProductCard";
 import { FadeIn } from "@/components/ui/MotionPrimitives";
-import { NewsletterSection } from "@/components/home/NewsletterSection";
 import { CategoryShowcase } from "@/components/home/CategoryShowcase";
 import { HeroSection3D } from "@/components/home/HeroSection3D";
 import { BrandShowcase } from "@/components/home/BrandShowcase";
@@ -142,9 +141,6 @@ export function HomePageClient() {
 
       {/* H. SHOP BY BRAND (3D ANIMATED INTERACTIVE SHOWCASE) */}
       <BrandShowcase />
-
-      {/* I. NEWSLETTER */}
-      <NewsletterSection />
     </>
   );
 }

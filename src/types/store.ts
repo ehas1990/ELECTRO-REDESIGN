@@ -1,12 +1,17 @@
 export type CategorySlug =
-  | "smartphones"
-  | "laptops"
-  | "headphones"
-  | "smartwatches"
-  | "cameras"
-  | "gaming"
-  | "accessories"
-  | "home-electronics";
+  | "printers-office"
+  | "smart-devices-security"
+  | "laptops-computers"
+  | "mobiles-tablets"
+  | "headphones-speakers"
+  | "tv-audio"
+  | "general-electronics"
+  | "watch-smart-fitness-bands"
+  | "games"
+  | "home-appliances"
+  | "kitchen-appliances"
+  | "mobile-tablet-accessories"
+  | "car-accessories";
 
 export interface Category {
   slug: CategorySlug;

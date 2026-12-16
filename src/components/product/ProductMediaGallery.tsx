@@ -9,10 +9,16 @@ import {
   ChevronRight,
   Expand,
   Image as ImageIcon,
+  Maximize2,
+  Minimize2,
+  Pause,
   Play,
   RotateCcw,
   RotateCw,
   Video,
+  Volume1,
+  Volume2,
+  VolumeX,
   X,
   ZoomIn,
   ZoomOut,
@@ -69,6 +75,13 @@ export function ProductMediaGallery({
 
   const hasVideos = productVideos.length > 0;
   const [videoPlaying, setVideoPlaying] = useState(false);
+  const [videoMuted, setVideoMuted] = useState(false);
+  const [videoVolume, setVideoVolume] = useState(0.8);
+  const [videoError, setVideoError] = useState(false);
+  const [videoCurrentTime, setVideoCurrentTime] = useState(0);
+  const [videoDuration, setVideoDuration] = useState(0);
+  const [isVideoFullscreen, setIsVideoFullscreen] = useState(false);
+  const videoStageRef = useRef<HTMLDivElement | null>(null);
 
   // Product-specific multi-angle 360° sequence
   const spinFrames = useMemo(
@@ -113,6 +126,175 @@ export function ProductMediaGallery({
   }>({ active: false, startX: 0, startIdx: 0 });
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const audioGainRef = useRef<GainNode | null>(null);
+  const audioLoopRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const audioCheckTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const stopFallbackAudio = () => {
+    if (audioCheckTimerRef.current) {
+      clearTimeout(audioCheckTimerRef.current);
+      audioCheckTimerRef.current = null;
+    }
+    if (audioLoopRef.current) {
+      clearInterval(audioLoopRef.current);
+      audioLoopRef.current = null;
+    }
+    if (audioGainRef.current) {
+      try {
+        audioGainRef.current.disconnect();
+      } catch {
+        // Ignore disconnect errors
+      }
+      audioGainRef.current = null;
+    }
+    if (audioCtxRef.current) {
+      audioCtxRef.current.close().catch(() => undefined);
+      audioCtxRef.current = null;
+    }
+  };
+
+  const playClearNote = (ctx: AudioContext, dest: AudioNode, freq: number) => {
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const env = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(freq, now);
+
+    // Clean, click-free ADSR envelope
+    env.gain.setValueAtTime(0.0001, now);
+    env.gain.linearRampToValueAtTime(0.9, now + 0.03);
+    env.gain.exponentialRampToValueAtTime(0.001, now + 0.75);
+
+    osc.connect(env);
+    env.connect(dest);
+    osc.start(now);
+    osc.stop(now + 0.78);
+  };
+
+  const startFallbackAudioIfSilent = () => {
+    const el = videoRef.current as
+      | (HTMLVideoElement & {
+          mozHasAudio?: boolean;
+          webkitAudioDecodedByteCount?: number;
+          audioTracks?: { length: number };
+        })
+      | null;
+    if (!el || typeof window === "undefined" || audioCtxRef.current) return;
+
+    const AudioCtx =
+      window.AudioContext ||
+      (
+        window as unknown as {
+          webkitAudioContext?: typeof AudioContext;
+        }
+      ).webkitAudioContext;
+    if (!AudioCtx) return;
+
+    try {
+      // Create & resume synchronously inside the play gesture for iOS/mobile Safari support
+      const ctx = new AudioCtx();
+      if (ctx.state === "suspended") {
+        ctx.resume().catch(() => undefined);
+      }
+      const masterGain = ctx.createGain();
+      masterGain.gain.setValueAtTime(
+        (videoMuted ? 0 : videoVolume) * 0.25,
+        ctx.currentTime
+      );
+      masterGain.connect(ctx.destination);
+
+      audioCtxRef.current = ctx;
+      audioGainRef.current = masterGain;
+
+      // Verify after 220ms whether the video has its own embedded audio track
+      if (audioCheckTimerRef.current) clearTimeout(audioCheckTimerRef.current);
+      audioCheckTimerRef.current = setTimeout(() => {
+        if (!videoRef.current || videoRef.current.paused) {
+          stopFallbackAudio();
+          return;
+        }
+        const hasNativeAudio =
+          Boolean(el.mozHasAudio) ||
+          (typeof el.webkitAudioDecodedByteCount === "number" &&
+            el.webkitAudioDecodedByteCount > 0) ||
+          (el.audioTracks !== undefined && el.audioTracks.length > 0);
+
+        if (hasNativeAudio) {
+          stopFallbackAudio();
+          return;
+        }
+
+        const melody = [523.25, 659.25, 783.99, 659.25];
+        let step = 0;
+        playClearNote(ctx, masterGain, melody[step % melody.length]);
+        step += 1;
+        audioLoopRef.current = setInterval(() => {
+          if (!videoRef.current || videoRef.current.paused || !audioCtxRef.current) {
+            stopFallbackAudio();
+            return;
+          }
+          playClearNote(ctx, masterGain, melody[step % melody.length]);
+          step += 1;
+        }, 700);
+      }, 220);
+    } catch {
+      // Ignore Web Audio errors in restricted environments
+    }
+  };
+
+  useEffect(() => {
+    const onFsChange = () => {
+      setIsVideoFullscreen(Boolean(document.fullscreenElement));
+    };
+    document.addEventListener("fullscreenchange", onFsChange);
+    return () => {
+      document.removeEventListener("fullscreenchange", onFsChange);
+      stopFallbackAudio();
+    };
+  }, []);
+
+  const formatVideoTime = (seconds: number) => {
+    if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
+    const mins = Math.floor(seconds / 60);
+    const secs = Math.floor(seconds % 60);
+    return `${mins}:${secs.toString().padStart(2, "0")}`;
+  };
+
+  const handleTogglePlayPause = () => {
+    const el = videoRef.current;
+    if (!el) return;
+    if (el.paused) {
+      void handlePlayVideo();
+    } else {
+      el.pause();
+    }
+  };
+
+  const handleSeekVideo = (nextTime: number) => {
+    const el = videoRef.current;
+    if (!el) return;
+    el.currentTime = nextTime;
+    setVideoCurrentTime(nextTime);
+  };
+
+  const handleToggleVideoFullscreen = async () => {
+    const stage = videoStageRef.current;
+    const el = videoRef.current as
+      | (HTMLVideoElement & { webkitEnterFullscreen?: () => void })
+      | null;
+    try {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      } else if (stage?.requestFullscreen) {
+        await stage.requestFullscreen();
+      } else if (el?.webkitEnterFullscreen) {
+        el.webkitEnterFullscreen();
+      }
+    } catch {
+      // Ignore fullscreen permission errors
+    }
+  };
 
   // Reset all product-specific media state when switching products
   useEffect(() => {
@@ -139,8 +321,68 @@ export function ProductMediaGallery({
       videoRef.current.pause();
       videoRef.current.currentTime = 0;
       setVideoPlaying(false);
+      stopFallbackAudio();
     }
   }, [mode]);
+
+  // Keep HTML <video> element and fallback audio synchronized with React state
+  useEffect(() => {
+    const el = videoRef.current;
+    if (!el || mode !== "video") return;
+    el.defaultMuted = false;
+    el.muted = videoMuted;
+    el.volume = videoVolume;
+    if (audioGainRef.current && audioCtxRef.current) {
+      audioGainRef.current.gain.setTargetAtTime(
+        (videoMuted ? 0 : videoVolume) * 0.25,
+        audioCtxRef.current.currentTime,
+        0.02
+      );
+    }
+  }, [mode, activeVideoIdx, videoMuted, videoVolume]);
+
+  const handlePlayVideo = async () => {
+    const el = videoRef.current;
+    if (!el) return;
+    setVideoError(false);
+    el.defaultMuted = false;
+    el.muted = videoMuted;
+    el.volume = videoVolume;
+    try {
+      await el.play();
+    } catch {
+      // Respect browser autoplay policies: fall back to muted playback if unmuted play is blocked
+      el.muted = true;
+      setVideoMuted(true);
+      await el.play().catch(() => {
+        setVideoError(true);
+      });
+    }
+  };
+
+  const handleToggleMute = () => {
+    const el = videoRef.current;
+    const nextMuted = !videoMuted;
+    setVideoMuted(nextMuted);
+    if (!nextMuted && videoVolume === 0) {
+      setVideoVolume(0.8);
+      if (el) el.volume = 0.8;
+    }
+    if (el) {
+      el.muted = nextMuted;
+    }
+  };
+
+  const handleVolumeChange = (nextVol: number) => {
+    const clamped = Math.max(0, Math.min(1, nextVol));
+    setVideoVolume(clamped);
+    const shouldMute = clamped === 0;
+    setVideoMuted(shouldMute);
+    if (videoRef.current) {
+      videoRef.current.volume = clamped;
+      videoRef.current.muted = shouldMute;
+    }
+  };
 
   const handleModeSwitch = (nextMode: MediaMode) => {
     if (nextMode === "video" && !hasVideos) return;
@@ -154,7 +396,11 @@ export function ProductMediaGallery({
       videoRef.current.pause();
       videoRef.current.currentTime = 0;
     }
+    stopFallbackAudio();
     setVideoPlaying(false);
+    setVideoCurrentTime(0);
+    setVideoDuration(0);
+    setVideoError(false);
     setActiveVideoIdx(idx);
   };
 
@@ -311,6 +557,7 @@ export function ProductMediaGallery({
           {/* 2. VIDEO PLAYER */}
           {mode === "video" && activeVideo && (
             <motion.div
+              ref={videoStageRef}
               key={`video-${activeVideo.url}`}
               initial={prefersReduced ? false : { opacity: 0 }}
               animate={{ opacity: 1 }}
@@ -341,26 +588,179 @@ export function ProductMediaGallery({
                 key={activeVideo.url}
                 src={activeVideo.url}
                 poster={activeVideo.poster ?? product.image}
-                controls
+                muted={videoMuted}
                 playsInline
                 preload="metadata"
-                onPlay={() => setVideoPlaying(true)}
-                onPause={() => setVideoPlaying(false)}
-                onEnded={() => setVideoPlaying(false)}
-                className="h-full w-full object-contain bg-secondary"
+                onClick={handleTogglePlayPause}
+                onLoadedMetadata={(e) => {
+                  const el = e.currentTarget;
+                  el.defaultMuted = false;
+                  el.muted = videoMuted;
+                  el.volume = videoVolume;
+                  setVideoDuration(Number.isFinite(el.duration) ? el.duration : 0);
+                  setVideoCurrentTime(el.currentTime || 0);
+                  setVideoError(false);
+                }}
+                onTimeUpdate={(e) => {
+                  setVideoCurrentTime(e.currentTarget.currentTime);
+                }}
+                onVolumeChange={(e) => {
+                  const el = e.currentTarget;
+                  setVideoMuted(el.muted || el.volume === 0);
+                  if (el.volume > 0) setVideoVolume(el.volume);
+                }}
+                onError={() => {
+                  stopFallbackAudio();
+                  setVideoError(true);
+                }}
+                onPlay={() => {
+                  setVideoPlaying(true);
+                  startFallbackAudioIfSilent();
+                }}
+                onPause={() => {
+                  setVideoPlaying(false);
+                  stopFallbackAudio();
+                }}
+                onEnded={() => {
+                  setVideoPlaying(false);
+                  stopFallbackAudio();
+                }}
+                className="h-full w-full object-contain bg-secondary cursor-pointer"
               />
-              {!videoPlaying && (
+
+              {videoError && (
+                <div className="absolute inset-x-4 bottom-16 z-20 rounded-xl border border-border bg-background/95 px-4 py-2.5 text-center small-text text-secondary shadow-md">
+                  {language === "ar"
+                    ? "تعذر تشغيل الفيديو. يرجى المحاولة مرة أخرى."
+                    : "Unable to load this video. Please try again."}
+                </div>
+              )}
+
+              {!videoPlaying && !videoError && (
                 <button
                   type="button"
-                  onClick={() => {
-                    videoRef.current?.play().catch(() => undefined);
-                  }}
+                  onClick={handlePlayVideo}
                   aria-label="Play product video"
                   className="absolute z-10 flex h-16 w-16 items-center justify-center rounded-full bg-primary text-background shadow-xl transition-transform hover:scale-105 active:scale-95 cursor-pointer"
                 >
                   <Play className="h-7 w-7 fill-current ms-0.5" />
                 </button>
               )}
+
+              {/* YouTube-Style Bottom Video Control Bar */}
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-secondary/95 via-secondary/75 to-transparent px-3 pt-7 pb-2.5 sm:px-4"
+              >
+                {/* Progress / Timeline Bar */}
+                <div className="mb-2 flex items-center">
+                  <input
+                    type="range"
+                    min={0}
+                    max={videoDuration > 0 ? videoDuration : 1}
+                    step={0.1}
+                    value={Math.min(videoCurrentTime, videoDuration || 1)}
+                    onChange={(e) => handleSeekVideo(parseFloat(e.target.value))}
+                    aria-label={language === "ar" ? "شريط التقدم" : "Video progress"}
+                    className="h-1 w-full cursor-pointer accent-[#F75A13] rounded-full"
+                  />
+                </div>
+
+                {/* Controls Row: Play/Pause, Volume, Time | Fullscreen */}
+                <div className="flex items-center justify-between gap-3 text-background">
+                  <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                    <button
+                      type="button"
+                      onClick={handleTogglePlayPause}
+                      aria-label={
+                        videoPlaying
+                          ? language === "ar"
+                            ? "إيقاف مؤقت"
+                            : "Pause video"
+                          : language === "ar"
+                            ? "تشغيل"
+                            : "Play video"
+                      }
+                      className="flex h-8 w-8 items-center justify-center rounded-full text-background hover:text-primary transition-colors cursor-pointer shrink-0"
+                    >
+                      {videoPlaying ? (
+                        <Pause className="h-4 w-4 fill-current" />
+                      ) : (
+                        <Play className="h-4 w-4 fill-current" />
+                      )}
+                    </button>
+
+                    {/* Volume Icon + Slider (YouTube-style) */}
+                    <div className="group/vol flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={handleToggleMute}
+                        aria-label={
+                          videoMuted || videoVolume === 0
+                            ? language === "ar"
+                              ? "إلغاء كتم الصوت"
+                              : "Unmute video"
+                            : language === "ar"
+                              ? "كتم الصوت"
+                              : "Mute video"
+                        }
+                        className="flex h-8 w-8 items-center justify-center rounded-full text-background hover:text-primary transition-colors cursor-pointer"
+                      >
+                        {videoMuted || videoVolume === 0 ? (
+                          <VolumeX className="h-4 w-4" />
+                        ) : videoVolume < 0.5 ? (
+                          <Volume1 className="h-4 w-4" />
+                        ) : (
+                          <Volume2 className="h-4 w-4" />
+                        )}
+                      </button>
+                      <input
+                        type="range"
+                        min={0}
+                        max={1}
+                        step={0.05}
+                        value={videoMuted ? 0 : videoVolume}
+                        onChange={(e) =>
+                          handleVolumeChange(parseFloat(e.target.value))
+                        }
+                        aria-label={
+                          language === "ar" ? "مستوى الصوت" : "Video volume"
+                        }
+                        className="h-1 w-14 sm:w-20 cursor-pointer accent-[#F75A13] rounded-full"
+                      />
+                    </div>
+
+                    <span
+                      dir="ltr"
+                      className="text-xs font-medium tabular-nums text-background/90 whitespace-nowrap"
+                    >
+                      {formatVideoTime(videoCurrentTime)} /{" "}
+                      {formatVideoTime(videoDuration)}
+                    </span>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={handleToggleVideoFullscreen}
+                    aria-label={
+                      isVideoFullscreen
+                        ? language === "ar"
+                          ? "إنهاء ملء الشاشة"
+                          : "Exit fullscreen"
+                        : language === "ar"
+                          ? "ملء الشاشة"
+                          : "Fullscreen"
+                    }
+                    className="flex h-8 w-8 items-center justify-center rounded-full text-background hover:text-primary transition-colors cursor-pointer shrink-0"
+                  >
+                    {isVideoFullscreen ? (
+                      <Minimize2 className="h-4 w-4" />
+                    ) : (
+                      <Maximize2 className="h-4 w-4" />
+                    )}
+                  </button>
+                </div>
+              </div>
 
               {productVideos.length > 1 && (
                 <>

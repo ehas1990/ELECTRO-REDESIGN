@@ -2,14 +2,19 @@ import { CategorySlug, Product } from "@/types/store";
 import type { ProductVideoItem, ProductWithMedia } from "@/components/product/ProductMediaGallery";
 
 const CATEGORY_DEMO_VIDEOS: Record<CategorySlug, string> = {
-  smartphones: "/videos/smartphones.mp4",
-  laptops: "/videos/laptops.mp4",
-  headphones: "/videos/headphones.mp4",
-  smartwatches: "/videos/tech-demo.mp4",
-  cameras: "/videos/cameras.mp4",
-  gaming: "/videos/gaming.mp4",
-  accessories: "/videos/tech-demo.mp4",
-  "home-electronics": "/videos/tech-demo.mp4",
+  "printers-office": "/videos/tech-demo.mp4",
+  "smart-devices-security": "/videos/tech-demo.mp4",
+  "laptops-computers": "/videos/laptops.mp4",
+  "mobiles-tablets": "/videos/smartphones.mp4",
+  "headphones-speakers": "/videos/headphones.mp4",
+  "tv-audio": "/videos/headphones.mp4",
+  "general-electronics": "/videos/cameras.mp4",
+  "watch-smart-fitness-bands": "/videos/tech-demo.mp4",
+  games: "/videos/gaming.mp4",
+  "home-appliances": "/videos/tech-demo.mp4",
+  "kitchen-appliances": "/videos/tech-demo.mp4",
+  "mobile-tablet-accessories": "/videos/smartphones.mp4",
+  "car-accessories": "/videos/tech-demo.mp4",
 };
 
 /**
