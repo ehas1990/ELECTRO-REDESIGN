@@ -253,7 +253,7 @@ export const UI_TEXT = {
     promoTitle: "Pure Silence. Studio Clarity.",
     promoDesc:
       "Save up to 20% on adaptive active noise-cancelling headphones from Anker Soundcore, JBL, and Beats.",
-    shopHeadphones: "Shop Headphones",
+    shopHeadphones: "Shop",
     newArrivalsDesc: "The latest releases freshly stocked at Electro Oman.",
     exploreNewArrivals: "Explore New Arrivals",
     bestSellersDesc: "Most-loved electronics trusted by customers nationwide.",
@@ -602,7 +602,7 @@ export const UI_TEXT = {
     promoTitle: "هدوء نقي. وضوح استوديو.",
     promoDesc:
       "وفّر حتى 20% على سماعات عزل الضوضاء النشط من Anker Soundcore وJBL وBeats.",
-    shopHeadphones: "تسوق السماعات",
+    shopHeadphones: "تسوق",
     newArrivalsDesc: "أحدث الإصدارات التي وصلت حديثاً إلى إلكترو عُمان.",
     exploreNewArrivals: "استكشف الواصل حديثاً",
     bestSellersDesc: "الأجهزة الأكثر طلباً وموثوقية لدى عملائنا في السلطنة.",
