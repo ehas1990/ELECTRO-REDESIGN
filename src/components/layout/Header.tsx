@@ -153,6 +153,20 @@ export function Header() {
                     viewBox="0 0 24 16"
                     className="h-3.5 w-5 rounded-[2px] shrink-0 overflow-hidden"
                   >
+                    <rect width="17.5" height="5.33" x="6.5" y="0" fill="#00732F" />
+                    <rect width="17.5" height="5.34" x="6.5" y="5.33" fill="#FFFFFF" />
+                    <rect width="17.5" height="5.33" x="6.5" y="10.67" fill="#000000" />
+                    <rect width="6.5" height="16" x="0" y="0" fill="#FF0000" />
+                  </svg>
+                  <span>AE</span>
+                </>
+              ) : (
+                <>
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 24 16"
+                    className="h-3.5 w-5 rounded-[2px] shrink-0 overflow-hidden"
+                  >
                     <rect width="24" height="5.33" y="0" fill="#FF9933" />
                     <rect width="24" height="5.34" y="5.33" fill="#FFFFFF" />
                     <rect width="24" height="5.33" y="10.67" fill="#138808" />
@@ -166,20 +180,6 @@ export function Header() {
                     />
                   </svg>
                   <span>EN</span>
-                </>
-              ) : (
-                <>
-                  <svg
-                    aria-hidden="true"
-                    viewBox="0 0 24 16"
-                    className="h-3.5 w-5 rounded-[2px] shrink-0 overflow-hidden"
-                  >
-                    <rect width="24" height="5.33" y="0" fill="#FFFFFF" />
-                    <rect width="24" height="5.34" y="5.33" fill="#DB161B" />
-                    <rect width="24" height="5.33" y="10.67" fill="#008000" />
-                    <rect width="7" height="16" x="0" y="0" fill="#DB161B" />
-                  </svg>
-                  <span>AR</span>
                 </>
               )}
             </button>
