@@ -176,7 +176,7 @@ export function ProductCard({
               }
         }
         whileTap={prefersReduced ? undefined : { scale: 0.99 }}
-        className="product-card group relative flex flex-col overflow-hidden h-full will-change-transform"
+        className="product-card group relative flex flex-col overflow-visible h-full will-change-transform"
       >
         {/* Subtle Dynamic Lighting Overlay (Desktop 3D Hover) */}
         {enable3D && (
@@ -190,7 +190,7 @@ export function ProductCard({
         )}
 
         {/* Image Container */}
-        <div className="relative aspect-[4/3] w-full overflow-hidden bg-surface">
+        <div className="relative aspect-[4/3] w-full shrink-0 overflow-hidden rounded-t-[calc(var(--radius-lg)-1px)] bg-surface">
           <Link
             href={`/product/${product.slug}`}
             className="block h-full w-full"

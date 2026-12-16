@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
+import { motion, useReducedMotion } from "motion/react";
 import { Product } from "@/types/store";
 import { ProductCard } from "@/components/product/ProductCard";
 import { useLanguage } from "@/context/LanguageContext";
@@ -11,82 +12,113 @@ interface ResponsiveProductGridProps {
 
 export function ResponsiveProductGrid({ products }: ResponsiveProductGridProps) {
   const { isRtl } = useLanguage();
-  const trackRef = useRef<HTMLDivElement>(null);
-  const touchStartRef = useRef<{ x: number; y: number; scrollLeft: number } | null>(
-    null
-  );
+  const prefersReduced = useReducedMotion();
 
-  // One-card-at-a-time controlled swipe on mobile & tablet (< 1024px)
-  const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
-    if (typeof window === "undefined" || window.innerWidth >= 1024) return;
-    const t = e.touches[0];
-    if (!t || !trackRef.current) return;
-    touchStartRef.current = {
-      x: t.clientX,
-      y: t.clientY,
-      scrollLeft: trackRef.current.scrollLeft,
+  const [viewportMode, setViewportMode] = useState<
+    "mobile" | "tablet" | "desktop"
+  >("desktop");
+  const [startIndex, setStartIndex] = useState(0);
+  const [swapState, setSwapState] = useState<{
+    enteringProductId: string | null;
+    direction: 1 | -1;
+  }>({ enteringProductId: null, direction: 1 });
+
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const updateViewport = () => {
+      const w = window.innerWidth;
+      if (w < 640) setViewportMode("mobile");
+      else if (w < 1024) setViewportMode("tablet");
+      else setViewportMode("desktop");
     };
+    updateViewport();
+    window.addEventListener("resize", updateViewport);
+    return () => window.removeEventListener("resize", updateViewport);
+  }, []);
+
+  const visibleCount =
+    viewportMode === "mobile"
+      ? 2
+      : viewportMode === "tablet"
+        ? 3
+        : products.length;
+
+  const maxStart = Math.max(0, products.length - visibleCount);
+
+  useEffect(() => {
+    setStartIndex((prev) => Math.min(prev, maxStart));
+  }, [maxStart]);
+
+  const displayedProducts =
+    viewportMode === "desktop"
+      ? products
+      : products.slice(startIndex, startIndex + visibleCount);
+
+  const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (viewportMode === "desktop") return;
+    const t = e.touches[0];
+    if (!t) return;
+    touchStartRef.current = { x: t.clientX, y: t.clientY };
   };
 
   const handleTouchEnd = (e: React.TouchEvent<HTMLDivElement>) => {
-    if (
-      typeof window === "undefined" ||
-      window.innerWidth >= 1024 ||
-      !touchStartRef.current ||
-      !trackRef.current
-    ) {
-      return;
-    }
-
+    if (viewportMode === "desktop" || !touchStartRef.current) return;
     const t = e.changedTouches[0];
     if (!t) return;
 
     const dx = t.clientX - touchStartRef.current.x;
     const dy = t.clientY - touchStartRef.current.y;
-    const startScrollLeft = touchStartRef.current.scrollLeft;
     touchStartRef.current = null;
 
-    // Only step when the user made a clear horizontal swipe
     if (Math.abs(dx) < 35 || Math.abs(dx) <= Math.abs(dy)) return;
 
-    const el = trackRef.current;
-    const firstCard = el.firstElementChild as HTMLElement | null;
-    if (!firstCard) return;
+    const dir = ((dx < 0 ? 1 : -1) * (isRtl ? -1 : 1)) as 1 | -1;
+    const nextStart = Math.max(0, Math.min(maxStart, startIndex + dir));
+    if (nextStart === startIndex) return;
 
-    const gap = window.innerWidth >= 640 ? 16 : 12;
-    const stepPx = firstCard.offsetWidth + gap;
-    const dir = (dx < 0 ? 1 : -1) * (isRtl ? -1 : 1);
-    const currentIndex = Math.round(startScrollLeft / stepPx);
-    const nextIndex = Math.max(
-      0,
-      Math.min(products.length - 1, currentIndex + dir)
-    );
+    // Only the single newly entered product card animates on swap
+    const enteringIdx = dir > 0 ? nextStart + visibleCount - 1 : nextStart;
+    const enteringProd = products[enteringIdx];
 
-    el.scrollTo({
-      left: nextIndex * stepPx,
-      behavior: "smooth",
+    setSwapState({
+      enteringProductId: enteringProd?.id ?? null,
+      direction: dir,
     });
+    setStartIndex(nextStart);
   };
 
   return (
     <div
-      ref={trackRef}
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
-      className="electro-responsive-product-grid flex lg:grid flex-nowrap lg:grid-cols-4 gap-3 sm:gap-4 lg:gap-6 pb-5 lg:pb-0 overflow-x-auto lg:overflow-visible snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden touch-pan-x touch-pan-y"
+      className="electro-responsive-product-grid grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4 lg:gap-6 items-stretch overflow-visible touch-pan-y"
     >
-      {products.map((product, index) => (
-        <div
-          key={product.id}
-          className={`shrink-0 snap-start snap-always w-[calc((100%-0.75rem)/2)] sm:w-[calc((100%-2rem)/3)] lg:w-auto min-w-0 transition-transform duration-300 ${
-            index % 2 === 1
-              ? "translate-y-2.5 sm:translate-y-3 lg:translate-y-0"
-              : "translate-y-0"
-          }`}
-        >
-          <ProductCard product={product} />
-        </div>
-      ))}
+      {displayedProducts.map((product) => {
+        const isEntering =
+          viewportMode !== "desktop" &&
+          swapState.enteringProductId === product.id;
+
+        return (
+          <motion.div
+            key={product.id}
+            initial={
+              isEntering && !prefersReduced
+                ? { opacity: 0, x: swapState.direction * 24 }
+                : false
+            }
+            animate={{ opacity: 1, x: 0 }}
+            transition={{
+              duration: prefersReduced ? 0.01 : 0.28,
+              ease: [0.22, 1, 0.36, 1],
+            }}
+            className="h-full min-w-0 overflow-visible"
+          >
+            <ProductCard product={product} />
+          </motion.div>
+        );
+      })}
     </div>
   );
 }
