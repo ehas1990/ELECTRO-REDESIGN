@@ -5,7 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { ArrowRight } from "lucide-react";
 import { PRODUCTS } from "@/data/catalog";
-import { ProductCard } from "@/components/product/ProductCard";
+import { ResponsiveProductGrid } from "@/components/product/ResponsiveProductGrid";
 import { FadeIn } from "@/components/ui/MotionPrimitives";
 import { CategoryShowcase } from "@/components/home/CategoryShowcase";
 import { HeroSection3D } from "@/components/home/HeroSection3D";
@@ -28,7 +28,7 @@ export function HomePageClient() {
       <CategoryShowcase />
 
       {/* D. FEATURED PRODUCTS */}
-      <section className="section-spacing bg-surface border-y border-border">
+      <section className="section-spacing bg-surface border-y border-border overflow-x-clip">
         <div className="container-electro">
           <FadeIn className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
             <div className="text-start">
@@ -46,11 +46,7 @@ export function HomePageClient() {
             </Link>
           </FadeIn>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 sm:gap-6">
-            {featuredProducts.map((product) => (
-              <ProductCard key={product.id} product={product} />
-            ))}
-          </div>
+          <ResponsiveProductGrid products={featuredProducts} />
         </div>
       </section>
 
@@ -90,7 +86,7 @@ export function HomePageClient() {
       </section>
 
       {/* F. NEW ARRIVALS */}
-      <section className="section-spacing bg-surface border-t border-border">
+      <section className="section-spacing bg-surface border-t border-border overflow-x-clip">
         <div className="container-electro">
           <FadeIn className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
             <div className="text-start">
@@ -106,16 +102,12 @@ export function HomePageClient() {
             </Link>
           </FadeIn>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 sm:gap-6">
-            {newArrivals.map((product) => (
-              <ProductCard key={product.id} product={product} />
-            ))}
-          </div>
+          <ResponsiveProductGrid products={newArrivals} />
         </div>
       </section>
 
       {/* G. BEST SELLERS */}
-      <section className="section-spacing bg-background border-t border-border">
+      <section className="section-spacing bg-background border-t border-border overflow-x-clip">
         <div className="container-electro">
           <FadeIn className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
             <div className="text-start">
@@ -131,11 +123,7 @@ export function HomePageClient() {
             </Link>
           </FadeIn>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 sm:gap-6">
-            {bestSellers.map((product) => (
-              <ProductCard key={product.id} product={product} />
-            ))}
-          </div>
+          <ResponsiveProductGrid products={bestSellers} />
         </div>
       </section>
 

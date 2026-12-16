@@ -34,7 +34,7 @@ import {
 } from "@/data/catalog";
 import { useStore } from "@/context/StoreContext";
 import { useLanguage } from "@/context/LanguageContext";
-import { ProductCard } from "@/components/product/ProductCard";
+import { ResponsiveProductGrid } from "@/components/product/ResponsiveProductGrid";
 import { ProductMediaGallery } from "@/components/product/ProductMediaGallery";
 import { StickyBottomMiniCart } from "@/components/product/StickyBottomMiniCart";
 import {
@@ -844,11 +844,7 @@ export function ProductDetailsClient({ product }: { product: Product }) {
       {relatedProducts.length > 0 && (
         <section className="pt-12 border-t border-border mb-16 text-start">
           <h2 className="heading-section mb-8">{t.relatedProducts}</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 sm:gap-6">
-            {relatedProducts.map((item) => (
-              <ProductCard key={item.id} product={item} />
-            ))}
-          </div>
+          <ResponsiveProductGrid products={relatedProducts} />
         </section>
       )}
 
@@ -856,11 +852,7 @@ export function ProductDetailsClient({ product }: { product: Product }) {
       {recentProducts.length > 0 && (
         <section className="pt-12 border-t border-border text-start">
           <h2 className="heading-section mb-8">{t.recentlyViewed}</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 sm:gap-6">
-            {recentProducts.map((item) => (
-              <ProductCard key={item.id} product={item} />
-            ))}
-          </div>
+          <ResponsiveProductGrid products={recentProducts} />
         </section>
       )}
 

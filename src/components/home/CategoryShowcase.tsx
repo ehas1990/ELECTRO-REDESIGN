@@ -27,7 +27,6 @@ interface CategoryStageItemProps {
   isRtl: boolean;
   spread: number;
   prefersReduced: boolean | null;
-  onHoverCenter: (index: number) => void;
 }
 
 function CategoryStageItem({
@@ -39,7 +38,6 @@ function CategoryStageItem({
   isRtl,
   spread,
   prefersReduced,
-  onHoverCenter,
 }: CategoryStageItemProps) {
   // Shortest circular distance from activeFloat in [-total/2, total/2]
   const offset = useTransform(activeFloat, (latest) => {
@@ -85,7 +83,6 @@ function CategoryStageItem({
         pointerEvents,
         transformStyle: "preserve-3d",
       }}
-      onMouseEnter={() => onHoverCenter(index)}
       className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 will-change-transform"
     >
       <Link
@@ -148,12 +145,12 @@ export function CategoryShowcase() {
   const [spread, setSpread] = useState(295);
   const [activeIndex, setActiveIndex] = useState(0);
 
-  // Continuous target position for smooth 3D transitions (wheel + hover)
+  // Continuous target position for smooth 3D transitions (wheel + touch)
   const targetPosition = useMotionValue(0);
   const smoothFloat = useSpring(targetPosition, {
-    stiffness: 145,
-    damping: 24,
-    mass: 0.6,
+    stiffness: 82,
+    damping: 22,
+    mass: 0.9,
   });
 
   useEffect(() => {
@@ -175,43 +172,37 @@ export function CategoryShowcase() {
     setActiveIndex(wrapped);
   });
 
-  // Bring hovered category smoothly to the center via shortest circular path
-  const handleHoverCenter = (hoveredIndex: number) => {
-    const total = CATEGORIES.length;
-    const current = targetPosition.get();
-    const currentWrapped = ((Math.round(current) % total) + total) % total;
-    let delta = hoveredIndex - currentWrapped;
-    const half = total / 2;
-    while (delta > half) delta -= total;
-    while (delta < -half) delta += total;
-    if (delta !== 0) {
-      targetPosition.set(Math.round(current) + delta);
-    }
-  };
-
-  // Mouse wheel / trackpad navigation scoped to the carousel stage
+  // Desktop & Laptop (> 1024px, fine pointer) mouse wheel controlled navigation
   useEffect(() => {
     const el = stageRef.current;
-    if (!el) return;
+    if (!el || typeof window === "undefined") return;
 
     let wheelAccumulator = 0;
     let lastStepTime = 0;
-    const threshold = 45;
-    const cooldownMs = 140;
+    const threshold = 75;
+    const cooldownMs = 280;
 
     const onWheel = (e: WheelEvent) => {
+      if (
+        window.innerWidth <= 1024 ||
+        window.matchMedia("(pointer: coarse)").matches
+      ) {
+        return;
+      }
+
       const delta =
         Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
       if (delta === 0) return;
 
       e.preventDefault();
       const now = performance.now();
+      if (now - lastStepTime < cooldownMs) {
+        return;
+      }
+
       wheelAccumulator += delta;
 
-      if (
-        Math.abs(wheelAccumulator) >= threshold &&
-        now - lastStepTime >= cooldownMs
-      ) {
+      if (Math.abs(wheelAccumulator) >= threshold) {
         const step = wheelAccumulator > 0 ? 1 : -1;
         targetPosition.set(Math.round(targetPosition.get()) + step);
         wheelAccumulator = 0;
@@ -367,7 +358,6 @@ export function CategoryShowcase() {
               isRtl={isRtl}
               spread={spread}
               prefersReduced={prefersReduced}
-              onHoverCenter={handleHoverCenter}
             />
           );
         })}
