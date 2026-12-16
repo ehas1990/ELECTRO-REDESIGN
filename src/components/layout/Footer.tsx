@@ -8,7 +8,12 @@ import { CATEGORIES } from "@/data/catalog";
 import { useLanguage } from "@/context/LanguageContext";
 
 export function Footer() {
-  const { t, getLocalizedCategory } = useLanguage();
+  const { language, t, getLocalizedCategory } = useLanguage();
+  const currentYear = new Date().getFullYear();
+  const copyrightText =
+    language === "ar"
+      ? `© ${currentYear} إلكترو. جميع الحقوق محفوظة.`
+      : `© ${currentYear} Electro. All Rights Reserved.`;
 
   return (
     <footer className="bg-secondary text-background border-t border-border/15 mt-auto">
@@ -16,21 +21,18 @@ export function Footer() {
         <div className="grid grid-cols-1 gap-10 md:grid-cols-2 lg:grid-cols-12">
           {/* Brand Column */}
           <div className="lg:col-span-4 space-y-4">
-            <Link href="/" className="inline-flex items-center gap-2.5">
-              <div className="relative h-8 w-8 rounded-lg bg-background p-1 flex items-center justify-center">
+            <Link href="/" className="inline-flex items-center">
+              <div className="inline-flex items-center justify-center rounded-xl bg-background px-3 py-2">
                 <Image
                   src="/images/electro-logo.png"
                   alt="Electro"
-                  width={26}
-                  height={26}
-                  className="object-contain"
+                  width={140}
+                  height={46}
+                  className="h-9 sm:h-10 w-auto object-contain"
                 />
               </div>
-              <span className="font-display text-2xl font-semibold text-background">
-                Electro
-              </span>
             </Link>
-            <p className="body-text text-background/70 max-w-sm">
+            <p className="body-text !text-background/75 max-w-sm">
               {t.footerDesc}
             </p>
             <div className="space-y-2 pt-2">
@@ -177,9 +179,15 @@ export function Footer() {
           </div>
         </div>
 
-        {/* Bottom Copyright & Socials */}
-        <div className="mt-12 pt-8 border-t border-background/15 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <p className="small-text text-background/60">{t.copyright}</p>
+        {/* Bottom Copyright, Socials & Developed By */}
+        <div className="mt-12 pt-8 border-t border-background/15 flex flex-col lg:flex-row items-center justify-between gap-4">
+          <p
+            suppressHydrationWarning
+            className="small-text text-background/60 text-center lg:text-start"
+          >
+            {copyrightText}
+          </p>
+
           <div className="flex items-center gap-5 small-text text-background/70">
             <a
               href="https://instagram.com"
@@ -205,6 +213,19 @@ export function Footer() {
             >
               YouTube
             </a>
+          </div>
+
+          <div className="flex items-center gap-2.5 shrink-0">
+            <span className="small-text text-background/60 whitespace-nowrap">
+              {language === "ar" ? "تم التطوير بواسطة" : "Developed by"}
+            </span>
+            <Image
+              src="/images/webgbl-logo.png"
+              alt="WEBGBL"
+              width={112}
+              height={40}
+              className="h-6 sm:h-7 w-auto object-contain shrink-0"
+            />
           </div>
         </div>
       </div>
