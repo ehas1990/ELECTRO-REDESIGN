@@ -53,7 +53,7 @@ export function ResponsiveProductGrid({ products }: ResponsiveProductGridProps) 
     const firstCard = el.firstElementChild as HTMLElement | null;
     if (!firstCard) return;
 
-    const gap = 16;
+    const gap = window.innerWidth >= 640 ? 16 : 12;
     const stepPx = firstCard.offsetWidth + gap;
     const dir = (dx < 0 ? 1 : -1) * (isRtl ? -1 : 1);
     const currentIndex = Math.round(startScrollLeft / stepPx);
@@ -73,12 +73,16 @@ export function ResponsiveProductGrid({ products }: ResponsiveProductGridProps) 
       ref={trackRef}
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
-      className="electro-responsive-product-grid -mx-4 px-6 sm:-mx-6 sm:px-8 lg:mx-0 lg:px-0 flex lg:grid flex-nowrap lg:grid-cols-4 gap-4 sm:gap-5 lg:gap-6 overflow-x-auto lg:overflow-visible snap-x snap-mandatory scroll-px-6 sm:scroll-px-8 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden touch-pan-x touch-pan-y"
+      className="electro-responsive-product-grid flex lg:grid flex-nowrap lg:grid-cols-4 gap-3 sm:gap-4 lg:gap-6 pb-5 lg:pb-0 overflow-x-auto lg:overflow-visible snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden touch-pan-x touch-pan-y"
     >
-      {products.map((product) => (
+      {products.map((product, index) => (
         <div
           key={product.id}
-          className="shrink-0 snap-center sm:snap-start snap-always w-[78vw] max-w-[320px] sm:w-[calc((100%-1.25rem)/2)] sm:max-w-none lg:w-auto"
+          className={`shrink-0 snap-start snap-always w-[calc((100%-0.75rem)/2)] sm:w-[calc((100%-2rem)/3)] lg:w-auto min-w-0 transition-transform duration-300 ${
+            index % 2 === 1
+              ? "translate-y-2.5 sm:translate-y-3 lg:translate-y-0"
+              : "translate-y-0"
+          }`}
         >
           <ProductCard product={product} />
         </div>
