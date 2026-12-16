@@ -359,7 +359,7 @@ export function ProductCard({
 
           <Link
             href={`/product/${product.slug}`}
-            className="product-title line-clamp-2 hover:text-primary transition-colors mb-2"
+            className="product-title line-clamp-2 min-h-[2.65em] hover:text-primary transition-colors mb-2"
           >
             {loc.name}
           </Link>
@@ -399,7 +399,7 @@ export function ProductCard({
               onClick={handleAdd}
               disabled={!product.inStock || isAdding}
               aria-busy={isAdding}
-              className={`w-full rounded-xl py-2.5 px-4 button-text flex items-center justify-center gap-2 transition-colors duration-200 cursor-pointer ${
+              className={`w-full rounded-xl py-2.5 px-2.5 sm:px-4 button-text whitespace-nowrap flex items-center justify-center gap-1.5 sm:gap-2 text-xs sm:text-sm transition-colors duration-200 cursor-pointer ${
                 justAdded
                   ? "bg-secondary text-background"
                   : "bg-primary text-background hover:bg-primary/90 disabled:opacity-60"
@@ -407,23 +407,27 @@ export function ProductCard({
             >
               {isAdding ? (
                 <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  <span>{product.inStock ? t.addToCart : t.unavailable}</span>
+                  <Loader2 className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0 animate-spin" />
+                  <span className="whitespace-nowrap">
+                    {product.inStock ? t.addToCart : t.unavailable}
+                  </span>
                 </>
               ) : justAdded ? (
                 <motion.span
                   initial={prefersReduced ? false : { scale: 0.85, opacity: 0.7 }}
                   animate={{ scale: 1, opacity: 1 }}
                   transition={{ type: "spring", stiffness: 360, damping: 20 }}
-                  className="inline-flex items-center gap-2"
+                  className="inline-flex items-center gap-1.5 whitespace-nowrap"
                 >
-                  <Check className="h-4 w-4" />
+                  <Check className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
                   <span>{t.addedToCart}</span>
                 </motion.span>
               ) : (
                 <>
-                  <ShoppingBag className="h-4 w-4" />
-                  <span>{product.inStock ? t.addToCart : t.unavailable}</span>
+                  <ShoppingBag className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
+                  <span className="whitespace-nowrap">
+                    {product.inStock ? t.addToCart : t.unavailable}
+                  </span>
                 </>
               )}
             </motion.button>
