@@ -1,302 +1,175 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import {
-  AnimatePresence,
-  motion,
-  useMotionValue,
-  useReducedMotion,
-  useSpring,
-  useTransform,
-} from "motion/react";
-import { ArrowRight, Layers, Sparkles } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { PRODUCTS } from "@/data/catalog";
-import { ProductCard } from "@/components/product/ProductCard";
 import { useLanguage } from "@/context/LanguageContext";
 
-interface BrandCard3DProps {
-  name: string;
-  count: number;
-  isSelected: boolean;
-  index: number;
-  enable3D: boolean;
-  prefersReduced: boolean | null;
-  onSelect: () => void;
-  itemsLabel: string;
-}
-
-function BrandCard3D({
-  name,
-  count,
-  isSelected,
-  index,
-  enable3D,
-  prefersReduced,
-  onSelect,
-  itemsLabel,
-}: BrandCard3DProps) {
-  const cardRef = useRef<HTMLButtonElement>(null);
-  const rawX = useMotionValue(0.5);
-  const rawY = useMotionValue(0.5);
-  const springCfg = { stiffness: 220, damping: 24, mass: 0.6 };
-  const smoothX = useSpring(rawX, springCfg);
-  const smoothY = useSpring(rawY, springCfg);
-  const rotateX = useTransform(smoothY, [0, 1], [6, -6]);
-  const rotateY = useTransform(smoothX, [0, 1], [-6, 6]);
-
-  const handleMouseMove = (e: React.MouseEvent<HTMLButtonElement>) => {
-    if (!enable3D || !cardRef.current) return;
-    const rect = cardRef.current.getBoundingClientRect();
-    rawX.set(Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width)));
-    rawY.set(Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height)));
-  };
-
-  const handleMouseLeave = () => {
-    rawX.set(0.5);
-    rawY.set(0.5);
-  };
-
-  const initials = name
-    .split(" ")
-    .map((w) => w[0])
-    .join("")
-    .slice(0, 2)
-    .toUpperCase();
-
-  return (
-    <motion.div
-      initial={prefersReduced ? false : { opacity: 0, y: 16 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.12 }}
-      transition={{
-        duration: 0.4,
-        delay: Math.min(index * 0.03, 0.25),
-        ease: [0.22, 1, 0.36, 1],
-      }}
-      style={{ perspective: enable3D ? 800 : undefined }}
-      className="shrink-0 w-36 sm:w-auto snap-start"
-    >
-      <motion.button
-        ref={cardRef}
-        type="button"
-        onClick={onSelect}
-        onMouseMove={handleMouseMove}
-        onMouseLeave={handleMouseLeave}
-        style={
-          enable3D
-            ? { rotateX, rotateY, transformStyle: "preserve-3d" }
-            : undefined
-        }
-        whileHover={
-          prefersReduced
-            ? undefined
-            : {
-                y: -4,
-                scale: 1.02,
-                transition: { type: "spring", stiffness: 280, damping: 22 },
-              }
-        }
-        whileTap={prefersReduced ? undefined : { scale: 0.97 }}
-        aria-pressed={isSelected}
-        className={`relative w-full rounded-2xl border p-4 text-start transition-colors cursor-pointer will-change-transform ${
-          isSelected
-            ? "border-primary bg-accent shadow-md"
-            : "border-border bg-surface hover:border-secondary/35 hover:bg-background"
-        }`}
-      >
-        <div className="flex items-center justify-between gap-2 mb-2.5">
-          <span
-            className={`flex h-9 w-9 items-center justify-center rounded-xl font-display text-sm font-semibold transition-colors ${
-              isSelected
-                ? "bg-primary text-background"
-                : "bg-background text-secondary border border-border"
-            }`}
-          >
-            {initials}
-          </span>
-          <span
-            className={`label-text rounded-full px-2 py-0.5 ${
-              isSelected
-                ? "bg-primary/15 text-primary"
-                : "bg-background text-secondary/65 border border-border"
-            }`}
-          >
-            {count}
-          </span>
-        </div>
-
-        <p
-          className={`product-title truncate ${
-            isSelected ? "text-primary" : "text-secondary"
-          }`}
-        >
-          {name}
-        </p>
-        <p className="small-text text-secondary/60">
-          {count} {itemsLabel}
-        </p>
-      </motion.button>
-    </motion.div>
-  );
-}
-
 export function BrandShowcase() {
-  const { language, t } = useLanguage();
-  const prefersReduced = useReducedMotion();
-  const [canHover3D, setCanHover3D] = useState(false);
-  const [selectedBrand, setSelectedBrand] = useState<string>("ALL");
+  const { language } = useLanguage();
+  const isAr = language === "ar";
+
+  const trackRef = useRef<HTMLDivElement>(null);
+  const isDraggingRef = useRef(false);
+  const dragStartXRef = useRef(0);
+  const scrollStartLeftRef = useRef(0);
+  const movedDistanceRef = useRef(0);
+
+  const [isDragging, setIsDragging] = useState(false);
+  const [canScrollPrev, setCanScrollPrev] = useState(false);
+  const [canScrollNext, setCanScrollNext] = useState(true);
+
+  // Dynamically derive all existing brands from PRODUCTS without adding or removing any
+  const brandNames = useMemo(() => {
+    const unique = new Set<string>();
+    for (const p of PRODUCTS) {
+      unique.add(p.brand);
+    }
+    return Array.from(unique).sort((a, b) => a.localeCompare(b));
+  }, []);
+
+  const updateScrollArrows = useCallback(() => {
+    const el = trackRef.current;
+    if (!el) return;
+    const maxScroll = el.scrollWidth - el.clientWidth;
+    if (maxScroll <= 2) {
+      setCanScrollPrev(false);
+      setCanScrollNext(false);
+      return;
+    }
+    const absLeft = Math.abs(el.scrollLeft);
+    setCanScrollPrev(absLeft > 4);
+    setCanScrollNext(absLeft < maxScroll - 4);
+  }, []);
 
   useEffect(() => {
-    if (typeof window === "undefined") return;
-    const mq = window.matchMedia("(hover: hover) and (pointer: fine)");
-    const update = () => setCanHover3D(mq.matches);
-    update();
-    mq.addEventListener("change", update);
-    return () => mq.removeEventListener("change", update);
-  }, []);
+    updateScrollArrows();
+    window.addEventListener("resize", updateScrollArrows);
+    return () => window.removeEventListener("resize", updateScrollArrows);
+  }, [updateScrollArrows, brandNames.length]);
 
-  const enable3D = canHover3D && !prefersReduced;
+  const slideBy = (direction: "prev" | "next") => {
+    const el = trackRef.current;
+    if (!el) return;
+    const step = Math.max(260, Math.round(el.clientWidth * 0.65));
+    const rtlFactor = isAr ? -1 : 1;
+    const delta = (direction === "next" ? step : -step) * rtlFactor;
+    el.scrollBy({ left: delta, behavior: "smooth" });
+  };
 
-  // Dynamically derive all brands & counts from actual PRODUCTS data
-  const brandEntries = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const p of PRODUCTS) {
-      counts.set(p.brand, (counts.get(p.brand) ?? 0) + 1);
+  // Smooth desktop mouse-drag sliding
+  const handleMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
+    const el = trackRef.current;
+    if (!el || e.button !== 0) return;
+    isDraggingRef.current = true;
+    movedDistanceRef.current = 0;
+    dragStartXRef.current = e.pageX;
+    scrollStartLeftRef.current = el.scrollLeft;
+    setIsDragging(true);
+  };
+
+  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!isDraggingRef.current || !trackRef.current) return;
+    const dx = e.pageX - dragStartXRef.current;
+    movedDistanceRef.current = Math.max(movedDistanceRef.current, Math.abs(dx));
+    trackRef.current.scrollLeft = scrollStartLeftRef.current - dx;
+  };
+
+  const stopDragging = () => {
+    if (!isDraggingRef.current) return;
+    isDraggingRef.current = false;
+    setIsDragging(false);
+  };
+
+  const handleCardClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    if (movedDistanceRef.current > 6) {
+      e.preventDefault();
+      movedDistanceRef.current = 0;
     }
-    return Array.from(counts.entries())
-      .map(([name, count]) => ({ name, count }))
-      .sort((a, b) => a.name.localeCompare(b.name));
-  }, []);
-
-  const filteredProducts = useMemo(() => {
-    if (selectedBrand === "ALL") {
-      return PRODUCTS.slice(0, 8);
-    }
-    return PRODUCTS.filter((p) => p.brand === selectedBrand);
-  }, [selectedBrand]);
-
-  const itemsLabel = language === "ar" ? "منتج" : "items";
+  };
 
   return (
-    <section className="section-spacing bg-background border-t border-border overflow-hidden">
-      <div className="container-electro space-y-8">
-        {/* Section Header */}
-        <motion.div
-          initial={prefersReduced ? false : { opacity: 0, y: 16 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.15 }}
-          transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-          className="flex flex-col sm:flex-row sm:items-end justify-between gap-4"
-        >
-          <div className="text-start">
-            <span className="label-text inline-flex items-center gap-1.5 rounded-full bg-accent px-3 py-1 text-primary border border-primary/20 mb-2.5">
-              <Sparkles className="h-3.5 w-3.5" />
-              <span>
-                {language === "ar" ? "تسوق حسب العلامة" : "Official Brands"}
-              </span>
+    <section className="section-spacing bg-background border-t border-border overflow-x-clip">
+      <div className="container-electro space-y-6">
+        {/* Section Heading matching reference + clean slider controls */}
+        <div className="flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3 text-start">
+            <span
+              aria-hidden="true"
+              className="relative inline-block h-4 w-4 shrink-0"
+            >
+              <span className="absolute top-0 end-0 h-2 w-2 rounded-[2px] bg-primary" />
+              <span className="absolute bottom-0 start-0 h-2 w-2 rounded-[2px] bg-primary" />
             </span>
-            <h2 className="heading-section mb-2">
-              {language === "ar" ? "تسوق حسب العلامة التجارية" : "Shop by Brand"}
+            <h2 className="heading-section text-secondary">
+              {isAr ? "تسوق حسب العلامة التجارية" : "Shop by brand"}
             </h2>
-            <p className="body-text text-secondary/70">
-              {language === "ar"
-                ? "اختر علامتك التجارية المفضلة لاستعراض أجهزتها الأصلية."
-                : "Select any official brand to explore its curated lineup and availability."}
-            </p>
           </div>
 
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="hidden sm:flex items-center gap-2 shrink-0">
             <button
               type="button"
-              onClick={() => setSelectedBrand("ALL")}
-              className={`inline-flex items-center gap-1.5 rounded-xl border px-4 py-2.5 small-text font-semibold transition-colors cursor-pointer ${
-                selectedBrand === "ALL"
-                  ? "bg-secondary border-secondary text-background"
-                  : "bg-surface border-border text-secondary hover:border-secondary"
-              }`}
+              onClick={() => slideBy("prev")}
+              disabled={!canScrollPrev}
+              aria-label={isAr ? "السابق" : "Previous brands"}
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-border bg-background text-secondary transition-colors hover:border-secondary disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
             >
-              <Layers className="h-4 w-4" />
-              <span>{language === "ar" ? "جميع العلامات" : "All Brands"}</span>
+              <ChevronLeft className="h-4 w-4 rtl:rotate-180" />
             </button>
-
-            <Link
-              href={
-                selectedBrand === "ALL"
-                  ? "/shop"
-                  : `/search?q=${encodeURIComponent(selectedBrand)}`
-              }
-              className="button-text inline-flex items-center gap-1.5 text-primary hover:underline"
+            <button
+              type="button"
+              onClick={() => slideBy("next")}
+              disabled={!canScrollNext}
+              aria-label={isAr ? "التالي" : "Next brands"}
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-border bg-background text-secondary transition-colors hover:border-secondary disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
             >
-              <span>{t.viewAll}</span>
-              <ArrowRight className="h-4 w-4 rtl:rotate-180" />
-            </Link>
+              <ChevronRight className="h-4 w-4 rtl:rotate-180" />
+            </button>
           </div>
-        </motion.div>
-
-        {/* Brand Cards: Horizontal swipe on mobile, balanced grid on tablet/laptop/desktop */}
-        <div className="flex sm:grid sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8 gap-3 sm:gap-4 overflow-x-auto sm:overflow-visible snap-x snap-mandatory pb-2 sm:pb-0">
-          {brandEntries.map((brand, idx) => (
-            <BrandCard3D
-              key={brand.name}
-              name={brand.name}
-              count={brand.count}
-              isSelected={selectedBrand === brand.name}
-              index={idx}
-              enable3D={enable3D}
-              prefersReduced={prefersReduced}
-              onSelect={() => setSelectedBrand(brand.name)}
-              itemsLabel={itemsLabel}
-            />
-          ))}
         </div>
 
-        {/* Dynamic Brand Products Showcase */}
-        <div className="pt-4 border-t border-border">
-          <div className="flex items-center justify-between gap-4 mb-6 text-start">
-            <h3 className="heading-card">
-              {selectedBrand === "ALL"
-                ? language === "ar"
-                  ? "منتجات من جميع العلامات"
-                  : "Featured Across All Brands"
-                : language === "ar"
-                  ? `منتجات ${selectedBrand}`
-                  : `${selectedBrand} Products`}
-            </h3>
-            <span className="small-text text-secondary/65">
-              {filteredProducts.length}{" "}
-              {filteredProducts.length === 1 ? t.itemSingular : t.itemsPlural}
-            </span>
-          </div>
-
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={selectedBrand}
-              initial={prefersReduced ? false : { opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={prefersReduced ? undefined : { opacity: 0, y: -8 }}
-              transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+        {/* Horizontal Sliding Brand Carousel */}
+        <div
+          ref={trackRef}
+          role="region"
+          aria-label={isAr ? "شريط العلامات التجارية" : "Brand carousel"}
+          onScroll={updateScrollArrows}
+          onMouseDown={handleMouseDown}
+          onMouseMove={handleMouseMove}
+          onMouseUp={stopDragging}
+          onMouseLeave={stopDragging}
+          className={`flex items-stretch gap-3 sm:gap-3.5 overflow-x-auto py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden touch-pan-x select-none ${
+            isDragging
+              ? "cursor-grabbing snap-none"
+              : "cursor-grab snap-x snap-mandatory scroll-smooth"
+          }`}
+        >
+          {brandNames.map((brand) => (
+            <Link
+              key={brand}
+              href={`/shop?brand=${encodeURIComponent(brand)}`}
+              onClick={handleCardClick}
+              draggable={false}
+              className="shrink-0 snap-start flex h-[74px] sm:h-[84px] min-w-[136px] sm:min-w-[154px] items-center justify-center rounded-[20px] border border-border bg-background px-5 text-center text-secondary transition-all duration-200 hover:-translate-y-0.5 hover:border-secondary/25 hover:bg-surface/70"
             >
-              {filteredProducts.length > 0 ? (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 sm:gap-6">
-                  {filteredProducts.map((product) => (
-                    <ProductCard key={product.id} product={product} />
-                  ))}
-                </div>
-              ) : (
-                <div className="rounded-2xl border border-border bg-surface p-10 text-center space-y-3">
-                  <p className="heading-sub">{t.noMatchingTitle}</p>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedBrand("ALL")}
-                    className="btn-primary py-2.5 px-5"
-                  >
-                    {language === "ar" ? "عرض جميع العلامات" : "View All Brands"}
-                  </button>
-                </div>
-              )}
-            </motion.div>
-          </AnimatePresence>
+              <span className="font-display text-sm sm:text-[15px] font-semibold tracking-tight whitespace-nowrap">
+                {brand}
+              </span>
+            </Link>
+          ))}
+
+          {/* Separate "All brands" card at the end */}
+          <Link
+            href="/shop"
+            onClick={handleCardClick}
+            draggable={false}
+            className="shrink-0 snap-start flex h-[74px] sm:h-[84px] min-w-[136px] sm:min-w-[154px] items-center justify-center rounded-[20px] border border-transparent bg-surface px-5 text-center text-secondary transition-all duration-200 hover:-translate-y-0.5 hover:border-border"
+          >
+            <span className="text-xs sm:text-sm font-medium whitespace-nowrap">
+              {isAr ? "جميع العلامات" : "All brands"}
+            </span>
+          </Link>
         </div>
       </div>
     </section>

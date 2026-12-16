@@ -20,6 +20,7 @@ interface ProductCatalogViewProps {
   lockedCategory?: CategorySlug;
   initialFilter?: "all" | "new" | "bestseller";
   initialQuery?: string;
+  initialBrand?: string;
   isSearchPage?: boolean;
   enableCompare?: boolean;
 }
@@ -28,6 +29,7 @@ export function ProductCatalogView({
   lockedCategory,
   initialFilter = "all",
   initialQuery = "",
+  initialBrand,
   isSearchPage = false,
   enableCompare = false,
 }: ProductCatalogViewProps) {
@@ -35,10 +37,33 @@ export function ProductCatalogView({
     useLanguage();
   const { showToast } = useStore();
 
+  const availableBrands = useMemo(() => {
+    const base = lockedCategory
+      ? PRODUCTS.filter((p) => p.category === lockedCategory)
+      : PRODUCTS;
+    return Array.from(new Set(base.map((p) => p.brand))).sort();
+  }, [lockedCategory]);
+
+  const matchedInitialBrand = useMemo(() => {
+    if (!initialBrand) return undefined;
+    const target = initialBrand.trim().toLowerCase();
+    return availableBrands.find((b) => b.toLowerCase() === target);
+  }, [initialBrand, availableBrands]);
+
   const [selectedCategory, setSelectedCategory] = useState<string>(
     lockedCategory ?? "all"
   );
-  const [selectedBrands, setSelectedBrands] = useState<string[]>([]);
+  const [selectedBrands, setSelectedBrands] = useState<string[]>(() =>
+    matchedInitialBrand ? [matchedInitialBrand] : []
+  );
+
+  useEffect(() => {
+    if (matchedInitialBrand) {
+      setSelectedBrands([matchedInitialBrand]);
+    } else if (initialBrand === undefined) {
+      // Preserve user's manual selections when no initialBrand prop is provided
+    }
+  }, [matchedInitialBrand, initialBrand]);
   const [maxPrice, setMaxPrice] = useState<number>(700);
   const [inStockOnly, setInStockOnly] = useState<boolean>(false);
   const [collectionFilter, setCollectionFilter] = useState<
@@ -147,13 +172,6 @@ export function ProductCatalogView({
         : t.searchDesc
       : t.shopDesc;
 
-  const availableBrands = useMemo(() => {
-    const base = lockedCategory
-      ? PRODUCTS.filter((p) => p.category === lockedCategory)
-      : PRODUCTS;
-    return Array.from(new Set(base.map((p) => p.brand))).sort();
-  }, [lockedCategory]);
-
   const filteredProducts = useMemo(() => {
     const q = query.trim().toLowerCase();
     let list = PRODUCTS.filter((p) => {
@@ -219,15 +237,31 @@ export function ProductCatalogView({
     getLocalizedProduct,
   ]);
 
+  const syncBrandUrl = (nextBrands: string[]) => {
+    if (!enableCompare || typeof window === "undefined") return;
+    const url = new URL(window.location.href);
+    if (nextBrands.length === 1) {
+      url.searchParams.set("brand", nextBrands[0]);
+    } else {
+      url.searchParams.delete("brand");
+    }
+    window.history.replaceState({}, "", url.pathname + url.search);
+  };
+
   const toggleBrand = (brand: string) => {
-    setSelectedBrands((prev) =>
-      prev.includes(brand) ? prev.filter((b) => b !== brand) : [...prev, brand]
-    );
+    setSelectedBrands((prev) => {
+      const next = prev.includes(brand)
+        ? prev.filter((b) => b !== brand)
+        : [...prev, brand];
+      syncBrandUrl(next);
+      return next;
+    });
   };
 
   const resetFilters = () => {
     if (!lockedCategory) setSelectedCategory("all");
     setSelectedBrands([]);
+    syncBrandUrl([]);
     setMaxPrice(700);
     setInStockOnly(false);
     setCollectionFilter("all");
@@ -398,14 +432,6 @@ export function ProductCatalogView({
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={t.filterKeywordPlaceholder}
-            aria-label={t.filterKeywordPlaceholder}
-            className="input-field w-full sm:w-56 py-2"
-          />
           <select
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value)}
