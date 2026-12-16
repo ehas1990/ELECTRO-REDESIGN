@@ -144,9 +144,44 @@ export function Header() {
               aria-label={
                 language === "en" ? "Switch to Arabic" : "Switch to English"
               }
-              className="font-semibold text-background hover:text-primary transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 font-semibold text-background hover:text-primary transition-colors cursor-pointer shrink-0"
             >
-              {language === "en" ? "AR" : "EN"}
+              {language === "en" ? (
+                <>
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 24 16"
+                    className="h-3.5 w-5 rounded-[2px] shrink-0 overflow-hidden"
+                  >
+                    <rect width="24" height="5.33" y="0" fill="#FF9933" />
+                    <rect width="24" height="5.34" y="5.33" fill="#FFFFFF" />
+                    <rect width="24" height="5.33" y="10.67" fill="#138808" />
+                    <circle
+                      cx="12"
+                      cy="8"
+                      r="1.9"
+                      fill="none"
+                      stroke="#000080"
+                      strokeWidth="0.7"
+                    />
+                  </svg>
+                  <span>EN</span>
+                </>
+              ) : (
+                <>
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 24 16"
+                    className="h-3.5 w-5 rounded-[2px] shrink-0 overflow-hidden"
+                  >
+                    <rect width="24" height="5.33" y="0" fill="#FFFFFF" />
+                    <rect width="24" height="5.34" y="5.33" fill="#DB161B" />
+                    <rect width="24" height="5.33" y="10.67" fill="#008000" />
+                    <rect width="7" height="16" x="0" y="0" fill="#DB161B" />
+                  </svg>
+                  <span>AR</span>
+                </>
+              )}
             </button>
           </div>
         </div>
